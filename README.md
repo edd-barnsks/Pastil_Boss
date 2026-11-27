@@ -32,3 +32,5 @@ Make sure you have
 PHP latest
 Composer
 Xampp
+
+For more Details Read README.MD
