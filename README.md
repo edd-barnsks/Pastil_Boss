@@ -6,7 +6,9 @@ _________________________
 
 cd into backend
 If First time (Set DB_CONNECTION=mysql and DB_DATABASE=pastil_rice_davao in .env)
+
 php artisan key:generate
+
 php artisan migrate --seed
 
 Start backend server
