@@ -1,0 +1,20 @@
+@import 'tailwindcss';
+
+@source './**/*.{js,jsx,ts,tsx}';
+@source '../index.html';
+
+@theme {
+    --font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+}
+
+@theme { --color-amber-50: #fff7ed; --color-amber-100: #ffedd5; --color-amber-200: #fed7aa; --color-amber-400: #fb923c; --color-amber-500: #f97316; --color-amber-600: #ea580c; --color-amber-700: #c2410c; --color-amber-800: #9a3412; --color-amber-900: #7c2d12; }
+body { background:#fff7ed; }
+button:not(:disabled) { cursor:pointer; }
+button:focus-visible, a:focus-visible { outline: 3px solid #f97316; outline-offset: 3px; }
+@media (max-width:640px) { input, select, textarea { font-size:16px !important; } }
+@layer components {
+.ui-panel { @apply bg-white rounded-2xl border border-orange-100 p-5 shadow-sm; }
+.ui-button { @apply bg-orange-600 hover:bg-orange-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold disabled:opacity-50; }
+.ui-secondary { @apply bg-white hover:bg-orange-50 border border-orange-200 text-orange-800 px-4 py-2.5 rounded-xl text-sm font-bold; }
+.ui-input { @apply w-full bg-white border border-stone-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-orange-400; }
+}
