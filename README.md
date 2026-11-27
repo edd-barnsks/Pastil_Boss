@@ -1,12 +1,12 @@
-# Pastil Rice Davao — Database Systems 1 Final Project
+<img width="491" height="72" alt="image" src="https://github.com/user-attachments/assets/b1004051-458e-43af-ba09-6b8fbeeb8e0a" />
+
 
 > **Project Title:** Design and Development of a Database-Driven Information System  
 > **Course:** Database Systems 1 (Topic 2: Inventory and Sales Management System)  
 > **Architecture:** Decoupled Full-Stack Architecture  
 > - **Backend:** Laravel 13 REST API (`/backend`)  
 > - **Frontend:** ReactJS 19 with Tailwind CSS 4 (`/frontend`)  
-> - **Database:** MySQL 8.0 InnoDB Engine  
-> - **Documentation:** Academic Deliverables (`/docs`)  
+> - **Database:** MySQL 8.0 InnoDB Engine   
 
 ---
 
