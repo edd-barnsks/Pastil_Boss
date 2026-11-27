@@ -24,3 +24,8 @@ npm install
 npm run dev
 
 _________________________
+
+Make sure you have
+PHP latest
+Composer
+Xampp
