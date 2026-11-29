@@ -13,6 +13,8 @@
 
 ## How to Run the Application
 
+Make sure you have PHP, XAMPP and composer installed
+
 ### 1. Start Backend (Laravel REST API)
 ```bash
 cd backend
@@ -68,38 +70,3 @@ During local development (`npm run dev`), click the account icon and use the 1-c
 - **👑 Admin:** `admin@pastildavao.com` / `admin123` (Full catalog, stored procedure restocking, business reports, database laboratory)
 - **💼 Cashier (staff):** `staff@pastildavao.com` / `staff123` (Order fulfillment stage updates, catalog inspection)
 - **🛒 Customer:** `maria@example.com` / `password123` (Menu ordering, checkout with Davao City GPS delivery map, review submission)
-
----
-
-## Changes in this version
-
-- Dedicated **Home** and **Menu** views; closing checkout doesn't lose the cart or prevent reopening it.
-- Account icon / settings to update name, email, phone, delivery address, avatar, and password, plus logout.
-- Public Staff/Admin Portal link removed; employees see management options only after signing in.
-- New **employees** table with admin/staff accounts; `users` is now customers only. Inventory logs/price audit authors reference employees.
-- Staff/admin API endpoints require valid employee Sanctum tokens, and customer order/review access is scoped to the signed-in customer.
-- Improved sales and product performance views (multi-item orders are not double-counted), indexes for order history and reviews, and fewer per-product SQL queries.
-- GCash/card choices remain demonstration methods, **not live payments**; payment status stays pending until verified.
-
-For production deployment, remove/disable the local demo login accounts, require unique private employee passwords, and connect a real payment provider before accepting online payments.
-
----
-
-## 📋 Academic Deliverables Checklist (13/13 Completed)
-
-1. [x] **Project Proposal:** [docs/01_PROJECT_PROPOSAL.md](docs/01_PROJECT_PROPOSAL.md)
-2. [x] **Complete Documentation:** [docs/FINAL_PROJECT_DOCUMENTATION.md](docs/FINAL_PROJECT_DOCUMENTATION.md)
-3. [x] **ERD & Relational Schema:** [docs/02_DATABASE_DESIGN_AND_ERD.md](docs/02_DATABASE_DESIGN_AND_ERD.md)
-4. [x] **3NF Normalization Proof:** [docs/02_DATABASE_DESIGN_AND_ERD.md](docs/02_DATABASE_DESIGN_AND_ERD.md#4-normalization-analysis-unf-to-3nf)
-5. [x] **Data Dictionary:** [docs/02_DATABASE_DESIGN_AND_ERD.md](docs/02_DATABASE_DESIGN_AND_ERD.md#5-data-dictionary)
-6. [x] **DDL Schema & Seed Data:** [backend/database/sql/01_schema_and_seed.sql](backend/database/sql/01_schema_and_seed.sql)
-7. [x] **Stored Routines, Triggers & Queries:** [backend/database/sql/02_procedures_functions_triggers.sql](backend/database/sql/02_procedures_functions_triggers.sql) & [03_complex_queries_and_set_operations.sql](backend/database/sql/03_complex_queries_and_set_operations.sql)
-8. [x] **Working Source Code:** [backend/](backend/) and [frontend/](frontend/)
-9. [x] **Query Optimization Evidence (EXPLAIN):** [backend/database/sql/04_query_optimization.sql](backend/database/sql/04_query_optimization.sql) & [docs/04_QUERY_OPTIMIZATION_AND_TRANSACTIONS.md](docs/04_QUERY_OPTIMIZATION_AND_TRANSACTIONS.md)
-10. [x] **Testing Matrix (18/18 Passed):** [docs/06_TESTING_RESULTS_AND_TEST_MATRIX.md](docs/06_TESTING_RESULTS_AND_TEST_MATRIX.md)
-11. [x] **User Operating Manual:** [docs/07_USER_GUIDE.md](docs/07_USER_GUIDE.md)
-12. [x] **Presentation Defense Slides:** [docs/08_PRESENTATION_SLIDES_OUTLINE.md](docs/08_PRESENTATION_SLIDES_OUTLINE.md)
-13. [x] **Live Demonstration Video Script:** [docs/09_LIVE_DEMO_SCRIPT.md](docs/09_LIVE_DEMO_SCRIPT.md)
-
-## V3 upgrade
-See [UPDATE_V3.md](UPDATE_V3.md) before running the updated project. It contains migration instructions, feature notes and manual tests.
