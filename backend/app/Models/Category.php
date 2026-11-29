@@ -12,7 +12,7 @@ class Category extends Model
     protected $fillable = [
         'name',
         'slug',
-        'description',
+        'description', 'image_url', 'display_order',
     ];
 
     public function products()

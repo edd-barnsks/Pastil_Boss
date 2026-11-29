@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CustomerPreferencesController;
 use App\Http\Controllers\Api\StoreSettingsController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\CategoryController;
@@ -22,11 +23,18 @@ Route::post('/orders', [OrderController::class, 'store']);
 Route::post('/orders/guest-track', [OrderController::class, 'guestTrack'])->middleware('throttle:60,1');
 Route::get('/store-settings', [StoreSettingsController::class, 'show']);
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', \App\Http\Middleware\ActiveAccount::class])->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::patch('/auth/profile', [AuthController::class, 'updateProfile']);
     Route::put('/auth/password', [AuthController::class, 'changePassword']);
+
+    Route::get('/customer/preferences', [CustomerPreferencesController::class, 'show']);
+    Route::put('/customer/addresses', [CustomerPreferencesController::class, 'addresses']);
+    Route::put('/customer/favorites', [CustomerPreferencesController::class, 'favorites']);
+    Route::post('/customer/photo', [CustomerPreferencesController::class, 'photo']);
+    Route::delete('/customer/photo', [CustomerPreferencesController::class, 'removePhoto']);
+    Route::post('/orders/{order}/cancel', [OrderController::class, 'customerCancel']);
 
     // Customers can only read their orders; staff may read all.
     Route::get('/orders', [OrderController::class, 'index']);
@@ -34,16 +42,27 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/reviews', [ReviewController::class, 'store']);
 
     Route::middleware('employee')->group(function () {
-        Route::post('/images', [StoreSettingsController::class, 'upload']);
-        Route::apiResource('products', ProductController::class)->except(['index', 'show']);
         Route::apiResource('suppliers', SupplierController::class)->only(['index', 'show']);
         Route::patch('/orders/{order}/status', [OrderController::class, 'updateStatus']);
         Route::get('/inventory/logs', [InventoryController::class, 'index']);
         Route::get('/inventory/low-stock', [InventoryController::class, 'lowStockAlerts']);
-        Route::post('/inventory/restock', [InventoryController::class, 'restock']);
     });
 
     Route::middleware('admin')->group(function () {
+        Route::get('/management/employees', [\App\Http\Controllers\Api\ManagementController::class,'employees']);
+        Route::post('/management/employees', [\App\Http\Controllers\Api\ManagementController::class,'createEmployee']);
+        Route::put('/management/employees/{employee}', [\App\Http\Controllers\Api\ManagementController::class,'updateEmployee']);
+        Route::post('/management/adjustments', [\App\Http\Controllers\Api\ManagementController::class,'adjust']);
+        Route::get('/management/purchases', [\App\Http\Controllers\Api\ManagementController::class,'purchases']);
+        Route::post('/management/purchases', [\App\Http\Controllers\Api\ManagementController::class,'purchase']);
+        Route::get('/management/activity', [\App\Http\Controllers\Api\ManagementController::class,'activity']);
+        Route::get('/management/customers', [\App\Http\Controllers\Api\ManagementController::class,'customers']);
+        Route::get('/management/customers/{customer}/orders', [\App\Http\Controllers\Api\ManagementController::class,'customerOrders']);
+        Route::get('/management/analytics', [\App\Http\Controllers\Api\ManagementController::class,'analytics']);
+
+        Route::post('/images', [StoreSettingsController::class, 'upload']);
+        Route::apiResource('products', ProductController::class)->except(['index', 'show']);
+        Route::post('/inventory/restock', [InventoryController::class, 'restock']);
         Route::put('/store-settings', [StoreSettingsController::class, 'update']);
         Route::apiResource('categories', CategoryController::class)->except(['index', 'show']);
         Route::apiResource('suppliers', SupplierController::class)->except(['index', 'show']);

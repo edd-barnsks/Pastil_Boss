@@ -11,7 +11,7 @@ class CategoryController extends Controller
 {
     public function index()
     {
-        $categories = Category::withCount('products')->get();
+        $categories = Category::withCount('products')->orderBy('display_order')->orderBy('name')->get();
         return response()->json($categories);
     }
 
@@ -20,12 +20,14 @@ class CategoryController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:100|unique:categories,name',
             'description' => 'nullable|string',
+            'image_url'=>'nullable|string|max:2048', 'display_order'=>'sometimes|required|integer|min:0|max:99999',
         ]);
 
         $category = Category::create([
             'name' => $validated['name'],
             'slug' => Str::slug($validated['name']),
             'description' => $validated['description'] ?? null,
+            ...array_intersect_key($validated,array_flip(['image_url','display_order'])),
         ]);
 
         return response()->json($category, 201);
@@ -36,12 +38,14 @@ class CategoryController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:100|unique:categories,name,' . $category->id,
             'description' => 'nullable|string',
+            'image_url'=>'nullable|string|max:2048', 'display_order'=>'sometimes|required|integer|min:0|max:99999',
         ]);
 
         $category->update([
             'name' => $validated['name'],
             'slug' => Str::slug($validated['name']),
             'description' => $validated['description'] ?? null,
+            ...array_intersect_key($validated,array_flip(['image_url','display_order'])),
         ]);
 
         return response()->json($category);

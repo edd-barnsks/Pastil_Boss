@@ -7,6 +7,7 @@ use App\Models\Review;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ReviewController extends Controller
 {
@@ -29,18 +30,15 @@ class ReviewController extends Controller
             'comment' => 'nullable|string|max:1000',
         ]);
 
-        $order = Order::findOrFail($validated['order_id']);
-        abort_unless($order->user_id === $request->user()->id, 403, 'You cannot review someone else\'s order.');
-
-        abort_unless($order->order_status === 'delivered', 422, 'Reviews are available after delivery.');
-        abort_if(Review::where('order_id',$order->id)->where('user_id',$request->user()->id)->exists(), 422, 'This order has already been reviewed.');
-        $review = Review::create([
-            'order_id' => $order->id,
-            'user_id' => $request->user()->id,
-            'product_id' => $validated['product_id'] ?? null,
-            'rating' => $validated['rating'],
-            'comment' => $validated['comment'] ?? null,
-        ]);
+        $review = DB::transaction(function() use ($validated, $request) {
+            $order = Order::whereKey($validated['order_id'])->lockForUpdate()->firstOrFail();
+            abort_unless((int)$order->user_id === (int)$request->user()->id,403,'You cannot review someone else’s order.');
+            abort_unless($order->order_status === 'delivered',422,'Reviews are available after delivery.');
+            $productId=$validated['product_id'] ?? null;
+            abort_if($productId && !$order->items()->where('product_id',$productId)->exists(),422,'This product was not purchased in the order.');
+            abort_if(Review::where('order_id',$order->id)->where('user_id',$request->user()->id)->where('product_id',$productId)->exists(),422,'This item has already been reviewed.');
+            return Review::create(['order_id'=>$order->id,'user_id'=>$request->user()->id,'product_id'=>$productId,'rating'=>$validated['rating'],'comment'=>$validated['comment'] ?? null]);
+        });
 
         return response()->json([
             'message' => 'Thank you for your review!',

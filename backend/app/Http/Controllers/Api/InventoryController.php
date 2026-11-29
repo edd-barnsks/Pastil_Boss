@@ -21,7 +21,7 @@ class InventoryController extends Controller
             $query->where('movement_type', $request->type);
         }
 
-        $logs = $query->orderBy('id', 'desc')->paginate($request->input('per_page', 50));
+        $logs = $query->orderBy('id', 'desc')->paginate(min(100,max(1,(int)$request->input('per_page', 50))));
         return response()->json($logs);
     }
 

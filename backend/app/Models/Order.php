@@ -25,9 +25,13 @@ class Order extends Model
         'payment_method',
         'payment_status',
         'order_status',
+        'status_history',
+        'estimated_delivery_at',
     ];
 
     protected $casts = [
+        'status_history' => 'array',
+        'estimated_delivery_at' => 'datetime',
         'subtotal' => 'float',
         'discount_amount' => 'float',
         'service_fee' => 'float',

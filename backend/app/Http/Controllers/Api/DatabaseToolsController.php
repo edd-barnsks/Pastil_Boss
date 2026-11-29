@@ -13,7 +13,7 @@ class DatabaseToolsController extends Controller
      */
     public function getSystemSchema()
     {
-        $tables = ['users', 'employees', 'categories', 'suppliers', 'products', 'orders', 'order_items', 'inventory_logs', 'reviews', 'product_price_audits'];
+        $tables = ['users', 'employees', 'categories', 'suppliers', 'products', 'orders', 'order_items', 'inventory_logs', 'reviews', 'product_price_audits','store_settings','supplier_purchases','employee_activity_logs'];
         $dictionary = [];
 
         foreach ($tables as $table) {

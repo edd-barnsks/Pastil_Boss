@@ -50,7 +50,7 @@ class AuthController extends Controller
         $user = User::where('email', $request->email)->first()
             ?? Employee::where('email', $request->email)->first();
 
-        if (!$user || !Hash::check($request->password, $user->password)
+        if (!$user || ($user instanceof Employee && !$user->is_active) || !Hash::check($request->password, $user->password)
             || (isset($validated['login_as']) && $user->role !== $validated['login_as'])) {
             throw ValidationException::withMessages([
                 'email' => ['The provided credentials do not match our records.'],

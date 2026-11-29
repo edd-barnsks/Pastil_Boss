@@ -31,6 +31,8 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'saved_addresses',
+        'favorite_products',
     ];
 
     protected function casts(): array
@@ -38,6 +40,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'saved_addresses' => 'array',
+            'favorite_products' => 'array',
         ];
     }
 

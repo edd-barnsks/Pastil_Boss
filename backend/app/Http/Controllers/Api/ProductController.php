@@ -13,7 +13,8 @@ class ProductController extends Controller
 {
     public function index(Request $request)
     {
-        $isEmployee = auth('sanctum')->user() instanceof Employee;
+        $account=auth('sanctum')->user();
+        $isEmployee = $account instanceof Employee && $account->is_active;
         $query = Product::with($isEmployee ? ['category', 'supplier'] : ['category']);
         if (!$isEmployee) $query->where('is_active', true);
         $query->withSum(['orderItems as popularity' => fn ($q) => $q->whereHas('order', fn ($o) => $o->where('order_status','<>','cancelled'))], 'quantity');
@@ -57,17 +58,21 @@ class ProductController extends Controller
 
         if (!$isEmployee) {
             $products->each(fn ($product) => $product->makeHidden(['cost_price', 'supplier_id']));
+        } elseif ($account->role!=='admin') {
+            $products->each(fn ($product) => $product->makeHidden(['cost_price']));
         }
         return response()->json($products);
     }
 
     public function show(Product $product)
     {
-        $isEmployee = auth('sanctum')->user() instanceof Employee;
+        $account=auth('sanctum')->user();
+        $isEmployee = $account instanceof Employee && $account->is_active;
         $product->load($isEmployee
             ? ['category', 'supplier', 'reviews.user', 'priceAudits']
             : ['category', 'reviews.user:id,name,avatar']);
         if (!$isEmployee) $product->makeHidden(['cost_price', 'supplier_id']);
+        elseif ($account->role!=='admin') $product->makeHidden(['cost_price','priceAudits']);
         return response()->json($product);
     }
 
@@ -131,7 +136,10 @@ class ProductController extends Controller
         DB::transaction(function () use ($request, $product, $validated) {
             DB::statement('SET @app_employee_id = ?', [$request->user()->id]);
             try {
-                $product->update($validated);
+                $locked = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
+                // Existing stock is edited via dedicated adjustment/restock operations, never stale catalog forms.
+                unset($validated['stock_quantity']);
+                $locked->update($validated);
             } finally {
                 DB::statement('SET @app_employee_id = NULL');
             }
