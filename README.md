@@ -15,6 +15,8 @@
 
 Make sure you have PHP, XAMPP and composer installed
 
+Run XAMPP
+
 ### 1. Start Backend (Laravel REST API)
 ```bash
 cd backend
