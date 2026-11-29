@@ -29,7 +29,8 @@ export async function apiRequest(endpoint, options = {}) {
         const data = await response.json().catch(() => null);
 
         if (!response.ok) {
-            const errorMsg = data?.message || data?.error || `Request failed with status ${response.status}`;
+            const detail = data?.errors ? Object.values(data.errors).flat().join(' ') : '';
+            const errorMsg = detail || data?.message || data?.error || (response.status===422?'The server rejected the request. Check the form or PHP upload configuration.':`Request failed with status ${response.status}`);
             const err = new Error(errorMsg);
             err.status = response.status;
             err.data = data;
@@ -125,3 +126,12 @@ export const dbToolsApi = {
 };
 
 export const settingsApi = { get: () => apiRequest('/store-settings'), save: body => apiRequest('/store-settings',{method:'PUT',body}), upload: file => { const body = new FormData(); body.append('image',file); return apiRequest('/images',{method:'POST',body}); } };
+
+export const customerApi = {
+    preferences: () => apiRequest('/customer/preferences'),
+    addresses: addresses => apiRequest('/customer/addresses',{method:'PUT',body:{addresses}}),
+    favorites: favorites => apiRequest('/customer/favorites',{method:'PUT',body:{favorites}}),
+    photo: image => {const body=new FormData();body.append('image',image);return apiRequest('/customer/photo',{method:'POST',body});},
+    removePhoto: () => apiRequest('/customer/photo',{method:'DELETE'}),
+    cancelOrder: id => apiRequest(`/orders/${id}/cancel`,{method:'POST'}),
+};

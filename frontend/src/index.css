@@ -18,3 +18,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #f97316; outline-offs
 .ui-secondary { @apply bg-white hover:bg-orange-50 border border-orange-200 text-orange-800 px-4 py-2.5 rounded-xl text-sm font-bold; }
 .ui-input { @apply w-full bg-white border border-stone-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-orange-400; }
 }
+.v4-hero { background: radial-gradient(ellipse at 85% 25%, #fed7aa 0%, transparent 55%), linear-gradient(120deg,#fffaf4,#fff1de); }
+html { scroll-behavior: smooth; }
+@media(max-width: 767px){.v4-hero h1{font-size:clamp(2rem,8vw,3rem)} .ui-panel{padding:1rem} header nav{overflow-x:auto} }
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}

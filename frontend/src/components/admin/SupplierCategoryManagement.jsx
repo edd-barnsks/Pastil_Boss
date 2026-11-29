@@ -1,3 +1,5 @@
+import ImageUpload from './ImageUpload';
+import SafeImage from '../SafeImage';
 import React, { useState } from 'react';
 import { Plus, Edit2, Trash2, Tag, Truck, ShieldAlert } from 'lucide-react';
 import { categoriesApi, suppliersApi } from '../../services/api';
@@ -13,6 +15,7 @@ export default function SupplierCategoryManagement({
     const [editingCat, setEditingCat] = useState(null);
     const [catName, setCatName] = useState('');
     const [catDesc, setCatDesc] = useState('');
+    const [catImage,setCatImage]=useState(''),[catOrder,setCatOrder]=useState(0),[catBusy,setCatBusy]=useState(false);
 
     // Suppliers modal state
     const [supModalOpen, setSupModalOpen] = useState(false);
@@ -30,11 +33,11 @@ export default function SupplierCategoryManagement({
         if (cat) {
             setEditingCat(cat);
             setCatName(cat.name);
-            setCatDesc(cat.description || '');
+            setCatDesc(cat.description || '');setCatImage(cat.image_url||'');setCatOrder(cat.display_order||0);
         } else {
             setEditingCat(null);
             setCatName('');
-            setCatDesc('');
+            setCatDesc('');setCatImage('');setCatOrder(0);
         }
         setCatModalOpen(true);
     };
@@ -43,10 +46,10 @@ export default function SupplierCategoryManagement({
         e.preventDefault();
         try {
             if (editingCat) {
-                await categoriesApi.update(editingCat.id, { name: catName, description: catDesc });
+                await categoriesApi.update(editingCat.id, { name: catName, description: catDesc, image_url:catImage||null, display_order:Number(catOrder) });
                 showToast?.('Category updated', 'success');
             } else {
-                await categoriesApi.create({ name: catName, description: catDesc });
+                await categoriesApi.create({ name: catName, description: catDesc, image_url:catImage||null, display_order:Number(catOrder) });
                 showToast?.('Category created', 'success');
             }
             setCatModalOpen(false);
@@ -153,7 +156,7 @@ export default function SupplierCategoryManagement({
                         <tbody className="divide-y divide-stone-100">
                             {categories.map((cat) => (
                                 <tr key={cat.id} className="hover:bg-stone-50">
-                                    <td className="py-2.5 px-3 font-bold text-stone-900">{cat.name}</td>
+                                    <td className="py-2.5 px-3 font-bold text-stone-900"><div className="flex items-center gap-2">{cat.image_url&&<SafeImage src={cat.image_url} className="w-9 h-9 rounded object-cover" alt=""/>}{cat.name} <span className="text-xs text-stone-400">#{cat.display_order}</span></div></td>
                                     <td className="py-2.5 px-3 font-mono text-[11px] text-stone-500">{cat.slug}</td>
                                     <td className="py-2.5 px-3 text-center">
                                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800">
@@ -276,6 +279,7 @@ export default function SupplierCategoryManagement({
                                     className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs focus:ring-2 focus:ring-amber-500"
                                 />
                             </div>
+                            <label className="block text-xs font-bold">Display order<input type="number" min="0" required className="ui-input" value={catOrder} onChange={e=>setCatOrder(e.target.value)}/></label><ImageUpload value={catImage} onChange={setCatImage} onBusy={setCatBusy}/>
                             <div className="flex justify-end gap-2 pt-2">
                                 <button
                                     type="button"
@@ -285,7 +289,7 @@ export default function SupplierCategoryManagement({
                                     Cancel
                                 </button>
                                 <button
-                                    type="submit"
+                                    type="submit" disabled={catBusy}
                                     className="px-4 py-1.5 bg-amber-600 text-white font-bold text-xs rounded-xl shadow-xs"
                                 >
                                     Save

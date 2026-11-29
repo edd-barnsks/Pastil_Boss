@@ -1,7 +1,7 @@
 import {printReceipt} from './OrderHistory';
 import React, { useEffect, useState } from 'react';
 import { X, CheckCircle, Clock, Truck, UtensilsCrossed, Star, MapPin, Send } from 'lucide-react';
-import { reviewsApi } from '../../services/api';
+import { reviewsApi, customerApi } from '../../services/api';
 
 export default function OrderTrackerModal({
     trackingError, storeName,
@@ -10,18 +10,20 @@ export default function OrderTrackerModal({
     order,
     user,
     showToast,
-    onOrderReviewSubmitted,
+    onOrderReviewSubmitted, onCancelled,
 }) {
+    const [reviewProduct,setReviewProduct]=useState('');
+    const [reviewed,setReviewed]=useState([]);
+    const [cancelling,setCancelling]=useState(false);
     const [rating, setRating] = useState(5);
     const [hoverRating, setHoverRating] = useState(0);
     const [comment, setComment] = useState('');
-    const [reviewSubmitted, setReviewSubmitted] = useState(false);
     const [submittingReview, setSubmittingReview] = useState(false);
 
     useEffect(() => {
+        setReviewProduct('');setReviewed([]);
         setRating(5);
         setComment('');
-        setReviewSubmitted(false);
     }, [order?.id]);
 
     const stages = [
@@ -49,10 +51,11 @@ export default function OrderTrackerModal({
         try {
             await reviewsApi.create({
                 order_id: order.id,
+                product_id:reviewProduct?Number(reviewProduct):null,
                 rating,
                 comment,
             });
-            setReviewSubmitted(true);
+            setReviewed(prev=>[...prev,reviewProduct]);setComment('');setRating(5);
             showToast?.('Thank you for rating your pastil meal!', 'success');
             onOrderReviewSubmitted?.();
         } catch (err) {
@@ -63,6 +66,9 @@ export default function OrderTrackerModal({
     };
 
     if (!isOpen || !order) return null;
+    const doneIds=new Set([...(order.reviews||[]).map(r=>r.product_id?String(r.product_id):''),...reviewed]);
+    const reviewOptions=[{id:'',name:'Overall order experience'},...(order.items||[]).map(i=>({id:String(i.product_id),name:i.product?.name||'Product '+i.product_id}))].filter(o=>!doneIds.has(o.id));
+    const canCancel=user?.role==='customer'&&Number(order.user_id)===Number(user.id)&&order.channel==='online'&&order.order_status==='pending'&&order.payment_status==='pending';
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn overflow-y-auto">
@@ -131,6 +137,9 @@ export default function OrderTrackerModal({
                         </div>
                     </div>
 
+                    {order.estimated_delivery_at&&!['delivered','cancelled'].includes(order.order_status)&&<div className="ui-panel text-sm"><strong>Estimated delivery</strong><p>{new Date(order.estimated_delivery_at).toLocaleString()}</p><p className="text-xs text-stone-500">Store estimate, not live GPS tracking. Actual delivery may vary.</p></div>}
+                    {(order.status_history||[]).length>0&&<div className="ui-panel space-y-2"><strong>Order timeline</strong>{order.status_history.map((event,i)=><div key={i} className="flex justify-between gap-3 text-xs"><span className="capitalize">{event.status.replaceAll('_',' ')}</span><span>{new Date(event.at).toLocaleString()}</span></div>)}</div>}
+                    {canCancel&&<button className="ui-secondary w-full text-red-700" disabled={cancelling} onClick={async()=>{if(!confirm('Cancel this order?'))return;setCancelling(true);try{const result=await customerApi.cancelOrder(order.id);onCancelled?.(result.order);showToast?.('Order cancelled','success')}catch(e){showToast?.(e.message,'error')}finally{setCancelling(false)}}}>Cancel pending order</button>}
                     {/* Order Details & Items */}
                     <div className="p-4 bg-stone-50 rounded-2xl border border-stone-200/80 space-y-3">
                         <div className="text-xs font-bold text-stone-800 flex justify-between items-center border-b border-stone-200 pb-2">
@@ -182,16 +191,16 @@ export default function OrderTrackerModal({
                             <span className="text-[10px] text-stone-400"></span>
                         </div>
 
-                        {!user || user.role !== 'customer' || order.user_id !== user.id ? (
+                        {!user || user.role !== 'customer' || Number(order.user_id) !== Number(user.id) ? (
                             <div className="p-3 bg-amber-50 text-amber-900 rounded-xl border border-amber-200 text-xs">
                                 Sign in as the customer who placed this order to leave a review.
                             </div>
-                        ) : order.order_status !== 'delivered' ? <p className="text-xs text-stone-500">Reviews are available after delivery.</p> : (reviewSubmitted || order.reviews?.length > 0) ? (
+                        ) : order.order_status !== 'delivered' ? <p className="text-xs text-stone-500">Reviews are available after delivery.</p> : (reviewOptions.length===0) ? (
                             <div className="p-3 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold text-center">
                                 ✨ Review submitted! Thank you for supporting Pastil Rice Davao.
                             </div>
                         ) : (
-                            <form onSubmit={handleReviewSubmit} className="space-y-3">
+                            <form onSubmit={handleReviewSubmit} className="space-y-3"><label className="block text-xs font-bold">Review purchased item<select required={false} className="ui-input mt-1" value={reviewOptions.some(o=>o.id===reviewProduct)?reviewProduct:"__choose"} onChange={e=>setReviewProduct(e.target.value)}><option value="__choose" disabled>Choose an item</option>{reviewOptions.map(o=><option key={o.id||"overall"} value={o.id}>{o.name}</option>)}</select></label>
                                 {/* Stars */}
                                 <div className="flex items-center gap-1">
                                     {[1, 2, 3, 4, 5].map((star) => (
@@ -227,7 +236,7 @@ export default function OrderTrackerModal({
 
                                 <button
                                     type="submit"
-                                    disabled={submittingReview}
+                                    disabled={submittingReview||!reviewOptions.some(o=>o.id===reviewProduct)}
                                     className="px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 transition-colors disabled:opacity-50"
                                 >
                                     <Send className="w-3.5 h-3.5" />

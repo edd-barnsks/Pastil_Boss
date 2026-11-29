@@ -14,10 +14,13 @@ export default function Navbar({
     onOpenAuth,
     onOpenSettings,
     onLogout,
-    lowStockCount = 0
+    lowStockCount = 0, orderNotices=[], onClearNotices
 }) {
     const isStaff = user?.role === 'staff';
     const isAdmin = user?.role === 'admin';
+    const orderView = user?.role === 'customer' ? 'orders' : !user ? 'guest-orders' : null;
+    const orderLabel = user ? 'My Orders' : 'Track order';
+    const [noticeOpen,setNoticeOpen]=useState(false);
     const [accountOpen, setAccountOpen] = useState(false);
     const accountRef = useRef(null);
     const AvatarIcon = avatarIcons[user?.avatar] || UserRound;
@@ -69,7 +72,7 @@ export default function Navbar({
                             <Utensils className="w-4 h-4 text-amber-600" /> Menu
                         </button>
 
-                        <button onClick={()=>setActiveView('orders')} className={`px-4 py-2 rounded-lg text-sm font-semibold ${activeView==='orders'?'bg-white text-orange-700':'text-stone-600'}`}>My Orders</button>
+                        {orderView && <button onClick={()=>setActiveView(orderView)} className={`px-4 py-2 rounded-lg text-sm font-semibold ${activeView===orderView?'bg-white text-orange-700':'text-stone-600'}`}>{orderLabel}</button>}
                         {/* If Admin: show Management Dashboard button */}
                         {isAdmin && (
                             <button
@@ -128,6 +131,7 @@ export default function Navbar({
                             </span>
                         </button>
 
+                        {user?.role==='customer'&&<div className="relative"><button className="ui-secondary !px-2" aria-label="Order notifications" aria-expanded={noticeOpen} onClick={()=>setNoticeOpen(v=>!v)}>🔔{orderNotices.length>0&&<span className="text-orange-700 font-black"> {orderNotices.length}</span>}</button>{noticeOpen&&<div className="absolute right-0 top-full mt-2 w-64 max-w-[80vw] bg-white border rounded-2xl p-3 shadow-xl z-50"><div className="flex justify-between items-center"><strong>Order updates</strong><button className="text-xs underline" onClick={onClearNotices}>Clear</button></div>{orderNotices.length?orderNotices.map((n,i)=><button key={i} className="block w-full text-left border-b py-2 text-sm" onClick={()=>{setNoticeOpen(false);setActiveView('orders')}}>{n.number}: {n.status.replaceAll('_',' ')}</button>):<p className="text-sm text-stone-500 py-3">No new updates during this session.</p>}</div>}</div>}
                         {/* User Account / Auth */}
                         <div ref={accountRef} className="relative">
                             <button
@@ -138,7 +142,7 @@ export default function Navbar({
                                 title={user ? 'Account' : 'Sign In'}
                                 className="flex items-center gap-2 px-3 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-sm font-bold shadow-sm"
                             >
-                                <AvatarIcon className="w-5 h-5" />
+                                {user?.profile_photo?<SafeImage src={user.profile_photo} alt="Profile" className="w-6 h-6 rounded-full object-cover"/>:<AvatarIcon className="w-5 h-5" />}
                                 <span className="hidden lg:inline max-w-28 truncate">{user?.name || 'Sign In'}</span>
                                 {user && <ChevronDown className="w-3.5 h-3.5" />}
                             </button>
@@ -178,7 +182,7 @@ export default function Navbar({
                     >
                         <Utensils className="w-3.5 h-3.5" /> Menu
                     </button>
-                    <button onClick={()=>setActiveView('orders')} className={`px-2 py-1 text-xs font-semibold rounded-md ${activeView==='orders'?'bg-orange-600 text-white':'text-stone-600'}`}>My Orders</button>
+                    {orderView && <button onClick={()=>setActiveView(orderView)} className={`px-2 py-1 text-xs font-semibold rounded-md ${activeView===orderView?'bg-orange-600 text-white':'text-stone-600'}`}>{orderLabel}</button>}
                     {(isAdmin || isStaff) && (
                         <button
                             onClick={() => setActiveView('admin')}
@@ -193,6 +197,7 @@ export default function Navbar({
                         </button>
                     )}
                 </div>
+                {activeView!=='admin'&&<nav aria-label="Store information" className="flex justify-end gap-4 pb-2 text-xs font-semibold text-stone-600"><button onClick={()=>setActiveView('about')} className={activeView==='about'?'text-orange-700 underline':'hover:text-orange-700'}>About us</button><button onClick={()=>setActiveView('contact')} className={activeView==='contact'?'text-orange-700 underline':'hover:text-orange-700'}>Contact us</button></nav>}
             </div>
         </header>
     );

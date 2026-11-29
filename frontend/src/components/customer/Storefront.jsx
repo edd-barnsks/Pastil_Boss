@@ -6,6 +6,7 @@ export default function Storefront({
     storeSettings = {}, sort, setSort, favoritesOnly, setFavoritesOnly, favoriteIds = [], toggleFavorite, availableOnly, setAvailableOnly,
     page = 'home',
     onNavigate,
+    personalOrderView = null,
     products = [],
     categories = [],
     selectedCategory,
@@ -20,7 +21,7 @@ export default function Storefront({
 }) {
     // Hero slideshow state
     const [showcaseIndex, setShowcaseIndex] = useState(0);
-    const heroShowcaseItems = products.slice(0, 4);
+    const heroShowcaseItems = products.filter(p=>Number(p.stock_quantity)>0).slice(0, 4);
 
     useEffect(() => {
         if (heroShowcaseItems.length === 0) return;
@@ -33,11 +34,12 @@ export default function Storefront({
     const activeHeroItem = heroShowcaseItems[showcaseIndex] || products[0];
 
     return (
-        <div className={`space-y-16 pb-20 ${page === 'menu' ? 'pt-12' : ''}`}>
+        <div className={`space-y-12 pb-0 ${page === 'menu' ? 'pt-12' : ''}`}>
+            {['home','menu'].includes(page)&&Number(storeSettings.is_open??1)===0&&<div className="max-w-7xl mx-auto bg-orange-100 text-orange-900 px-4 py-3 rounded-xl text-center text-sm font-bold">Store closed for online orders. You can still browse the menu.</div>}
             {page === 'home' && (
                 <>
             {/* 1. Hero Section */}
-            <section className="relative overflow-hidden bg-gradient-to-b from-amber-500/10 via-amber-500/5 to-transparent pt-10 pb-16">
+            <section className="relative overflow-hidden v4-hero pt-8 sm:pt-16 pb-12">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
                         {/* Copy */}
@@ -67,7 +69,7 @@ export default function Storefront({
                                     <ArrowRight className="w-5 h-5" />
                                 </button>
                                 <a
-                                    href="#about"
+                                    href="#about" onClick={e=>{e.preventDefault();onNavigate('about')}}
                                     className="inline-flex items-center px-6 py-3.5 rounded-2xl bg-white hover:bg-stone-100 text-stone-800 font-bold text-base border border-stone-200 shadow-xs transition-colors"
                                 >
                                     Our Davao Story
@@ -96,8 +98,8 @@ export default function Storefront({
                         {/* Interactive Showcase Card */}
                         <div className="lg:col-span-5">
                             {activeHeroItem && (
-                                <div className="relative mx-auto max-w-md bg-white rounded-3xl p-5 shadow-2xl border border-stone-100 transition-all">
-                                    <div className="relative h-72 rounded-2xl overflow-hidden bg-stone-100 mb-4">
+                                <div className="relative mx-auto max-w-xl bg-white rounded-[2rem] p-3 sm:p-5 shadow-xl border border-orange-100 transition-all">
+                                    <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-stone-100 mb-4">
                                         <SafeImage
                                             src={activeHeroItem.image_url}
                                             alt={activeHeroItem.name}
@@ -108,7 +110,7 @@ export default function Storefront({
                                         </div>
                                         <div className="absolute top-3 right-3 bg-stone-950/80 backdrop-blur-md text-white px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1">
                                             <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                                            {Number(activeHeroItem.rating).toFixed(1)}
+                                            {reviews.some(r=>Number(r.product_id)===Number(activeHeroItem.id))?(reviews.filter(r=>Number(r.product_id)===Number(activeHeroItem.id)).reduce((sum,r)=>sum+Number(r.rating),0)/reviews.filter(r=>Number(r.product_id)===Number(activeHeroItem.id)).length).toFixed(1):'New'}
                                         </div>
 
                                         {/* Prev / Next controls */}
@@ -143,10 +145,10 @@ export default function Storefront({
 
                                         <div className="pt-3 flex items-center justify-between border-t border-stone-100">
                                             <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">
-                                                In Stock: {activeHeroItem.stock_quantity} units
+                                                {Number(activeHeroItem.stock_quantity)>0?`In stock: ${activeHeroItem.stock_quantity}`:'Sold out'}
                                             </span>
                                             <button
-                                                onClick={() => onAddToCart(activeHeroItem)}
+                                                disabled={Number(activeHeroItem.stock_quantity)<=0} onClick={() => onAddToCart(activeHeroItem)}
                                                 className="px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors"
                                             >
                                                 <ShoppingBag className="w-3.5 h-3.5" />
@@ -206,7 +208,7 @@ export default function Storefront({
                                         : 'bg-white text-stone-600 hover:bg-stone-100 border border-stone-200'
                                 }`}
                             >
-                                {cat.name}
+                                {cat.image_url&&<SafeImage src={cat.image_url} alt="" className="inline-block w-6 h-6 rounded object-cover mr-2"/>}{cat.name}
                             </button>
                         ))}
                     </div>
@@ -286,7 +288,7 @@ export default function Storefront({
                                             </h3>
                                             <div className="flex items-center gap-1 text-xs font-bold text-amber-600">
                                                 <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                                                {Number(product.rating).toFixed(1)}
+                                                {reviews.some(r=>Number(r.product_id)===Number(product.id))?(reviews.filter(r=>Number(r.product_id)===Number(product.id)).reduce((sum,r)=>sum+Number(r.rating),0)/reviews.filter(r=>Number(r.product_id)===Number(product.id)).length).toFixed(1):'New'}
                                             </div>
                                         </div>
                                         <p className="text-xs text-stone-500 line-clamp-2">
@@ -313,7 +315,7 @@ export default function Storefront({
                                             }`}
                                         >
                                             <ShoppingBag className="w-3.5 h-3.5" />
-                                            <span>Add</span>
+                                            <span>{isOutOfStock?'Sold out':'Add'}</span>
                                         </button>
                                     </div>
                                 </div>
@@ -340,29 +342,27 @@ export default function Storefront({
                 </>
             )}
 
-            {page === 'home' && (
+            {['home','about'].includes(page) && (
                 <>
             {/* 4. Why Choose Us Section */}
             <section id="about" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
                 <div className="bg-white rounded-3xl border border-stone-200 p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                     <div className="lg:col-span-5 rounded-2xl overflow-hidden shadow-lg h-80">
                         <SafeImage
-                            src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=900&q=80"
+                            src="/images/banners/pastil.jpg"
                             alt="Davao Kitchen"
                             className="w-full h-full object-cover"
                         />
                     </div>
                     <div className="lg:col-span-7 space-y-4">
                         <span className="text-xs font-bold uppercase tracking-wider text-amber-600">
-                            Why Pastil Rice Davao
+                            About {storeSettings.name || 'Pastil Rice Davao'}
                         </span>
                         <h2 className="text-3xl font-black text-stone-900">
                             Made with authentic Davao flavor, heart, and care.
                         </h2>
                         <p className="text-sm text-stone-600 leading-relaxed">
-                            Pastil is a cherished Mindanao comfort food made of shredded savory beef, chicken, or tuna flakes 
-                            sautéed with aromatic herbs and wrapped in fresh banana leaves with piping hot rice. 
-                            Choose a meal for yourself or share a pack with family and friends.
+                            {storeSettings.about_text || 'Pastil is a cherished Mindanao comfort food with savory shredded meat or fish and rice. Explore our menu and choose a meal for yourself or share with family and friends.'}
                         </p>
                         <div className="grid grid-cols-2 gap-3 pt-2">
                             <div className="p-3 bg-stone-50 rounded-xl border border-stone-100">
@@ -374,8 +374,8 @@ export default function Storefront({
                                 <div className="text-[11px] text-stone-500">Traditional toasted palapa aromatics</div>
                             </div>
                             <div className="p-3 bg-stone-50 rounded-xl border border-stone-100">
-                                <div className="text-xs font-bold text-stone-900">🛵 Fast Davao Dispatch</div>
-                                <div className="text-[11px] text-stone-500">Hot meals delivered right on time</div>
+                                <div className="text-xs font-bold text-stone-900">🛵 Local delivery</div>
+                                <div className="text-[11px] text-stone-500">Check your order status online</div>
                             </div>
                             <div className="p-3 bg-stone-50 rounded-xl border border-stone-100">
                                 <div className="text-xs font-bold text-stone-900">Easy online ordering</div>
@@ -424,6 +424,9 @@ export default function Storefront({
                 </div>
             </section>
 
+                </>
+            )}
+            {['home','contact'].includes(page)&&<section id="contact" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8"><div className="ui-panel grid md:grid-cols-2 gap-8"><div><p className="uppercase text-xs text-orange-700 font-bold">Get in touch</p><h2 className="text-3xl font-black mt-2">Contact us</h2><p className="text-stone-600 mt-3">Questions about an order or our menu? Reach out using our store details.</p>{personalOrderView && <button className="ui-button mt-4" onClick={()=>onNavigate(personalOrderView)}>Find my order</button>}</div><div className="space-y-3 text-sm"><p><strong>Location</strong><br/>{storeSettings.address || 'Davao City, Philippines'}</p><p><strong>Business hours</strong><br/>{storeSettings.hours || 'Contact the store for hours'}</p>{storeSettings.phone&&<p><strong>Phone</strong><br/><a className="text-orange-700 underline" href={'tel:'+storeSettings.phone}>{storeSettings.phone}</a></p>}{storeSettings.email&&<p><strong>Email</strong><br/><a className="text-orange-700 underline break-all" href={'mailto:'+storeSettings.email}>{storeSettings.email}</a></p>}<div className="flex flex-wrap gap-3">{[['Facebook',storeSettings.facebook_url],['Instagram',storeSettings.instagram_url]].filter(([,url])=>/^https?:\/\//i.test(url||'')).map(([label,url])=><a key={label} className="ui-secondary" href={url} target="_blank" rel="noreferrer">{label}</a>)}</div></div></div></section>}
             {/* 6. Footer */}
             <footer className="bg-stone-900 text-stone-300 pt-16 pb-12 mt-20 border-t border-stone-800">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-8 mb-12">
@@ -436,6 +439,7 @@ export default function Storefront({
                             Serving authentic, freshly cooked pastil meals across Davao City with warm hospitality.
 
                         </p>
+                        <div className="flex flex-wrap gap-4 text-sm">{[['storefront','Home'],['menu','Menu'],['about','About us'],['contact','Contact us'],...(personalOrderView ? [[personalOrderView, personalOrderView === 'orders' ? 'My orders' : 'Track order']] : [])].map(([id,label])=><button key={id} className="hover:text-white underline" onClick={()=>onNavigate(id)}>{label}</button>)}</div>
                     </div>
 
                     <div className="space-y-2">
@@ -461,8 +465,6 @@ export default function Storefront({
                     <div className="font-medium">Made for your next meal</div>
                 </div>
             </footer>
-                </>
-            )}
         </div>
     );
 }

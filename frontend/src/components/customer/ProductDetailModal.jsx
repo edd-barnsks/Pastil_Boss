@@ -2,14 +2,15 @@ import SafeImage from '../SafeImage';
 import React from 'react';
 import { X, Star, ShoppingBag, ShieldCheck } from 'lucide-react';
 
-export default function ProductDetailModal({ product, onClose, onAddToCart }) {
+export default function ProductDetailModal({ product, reviews=[], onClose, onAddToCart }) {
     if (!product) return null;
 
+    const productReviews=reviews.filter(r=>Number(r.product_id)===Number(product.id));
     const isOutOfStock = product.stock_quantity <= 0;
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
-            <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl overflow-hidden border border-stone-200">
+            <div className="relative w-full max-w-2xl max-h-[90dvh] overflow-y-auto bg-white rounded-3xl shadow-2xl overflow-hidden border border-stone-200">
                 <button
                     onClick={onClose}
                     className="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-white/80 hover:bg-white text-stone-700 flex items-center justify-center shadow-md transition-all"
@@ -17,11 +18,11 @@ export default function ProductDetailModal({ product, onClose, onAddToCart }) {
                     <X className="w-5 h-5" />
                 </button>
 
-                <div className="h-64 sm:h-72 bg-stone-100 overflow-hidden relative">
+                <div className="h-64 sm:h-96 bg-stone-100 overflow-hidden relative">
                     <SafeImage
                         src={product.image_url}
                         alt={product.name}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-contain"
                     />
                     <div className="absolute bottom-3 left-3 bg-white/95 backdrop-blur-xs px-3 py-1 rounded-full text-xs font-bold text-amber-900 shadow-xs">
                         {product.category?.name}
@@ -33,7 +34,7 @@ export default function ProductDetailModal({ product, onClose, onAddToCart }) {
                         <h2 className="text-2xl font-black text-stone-900">{product.name}</h2>
                         <div className="flex items-center gap-1 bg-amber-50 px-2.5 py-1 rounded-xl text-amber-700 font-bold text-xs">
                             <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                            {Number(product.rating).toFixed(1)}
+                            {productReviews.length?(productReviews.reduce((sum,r)=>sum+Number(r.rating),0)/productReviews.length).toFixed(1):'No ratings yet'}
                         </div>
                     </div>
 
@@ -51,6 +52,7 @@ export default function ProductDetailModal({ product, onClose, onAddToCart }) {
                         </span>
                     </div>
 
+                    <section className="space-y-2"><h3 className="font-bold">Customer product reviews ({productReviews.length})</h3>{productReviews.length?productReviews.slice(0,5).map(r=><div className="border-t border-stone-100 pt-2 text-sm" key={r.id}><strong>{r.user?.name||'Customer'} · {r.rating}/5</strong><p>{r.comment}</p></div>):<p className="text-xs text-stone-500">No product reviews yet.</p>}</section>
                     <div className="pt-2 flex items-center justify-between border-t border-stone-100">
                         <div>
                             <span className="text-[11px] font-bold text-stone-400 uppercase tracking-wider">Unit Price</span>

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { X, LockKeyhole, Save, LogOut, ShieldCheck } from 'lucide-react';
-import { authApi } from '../services/api';
+import SafeImage from './SafeImage';
+import SavedAddresses from './customer/SavedAddresses';
+import { authApi, customerApi } from '../services/api';
 import { avatarIcons } from './Navbar';
 
 const choices = [
@@ -8,9 +10,10 @@ const choices = [
     ['heart', 'Heart'], ['star', 'Star'], ['sun', 'Sun'],
 ];
 
-export default function AccountSettingsModal({ isOpen, user, onClose, onUpdated, onLogout }) {
+export default function AccountSettingsModal({ isOpen, user, onClose, onUpdated, onLogout, addresses, onAddressesUpdated }) {
     const [form, setForm] = useState({ name: '', email: '', phone: '', address: '', avatar: 'user' });
     const [passwords, setPasswords] = useState({ current_password: '', password: '', password_confirmation: '' });
+    const [photoBusy,setPhotoBusy]=useState(false);
     const [saving, setSaving] = useState(false);
     const [changingPassword, setChangingPassword] = useState(false);
     const [message, setMessage] = useState('');
@@ -81,6 +84,7 @@ export default function AccountSettingsModal({ isOpen, user, onClose, onUpdated,
                 <div className="p-6 space-y-6">
                     {error && <div role="alert" className="px-4 py-3 rounded-xl bg-red-50 text-red-700 border border-red-200 text-sm">{error}</div>}
                     {message && <div role="status" className="px-4 py-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-sm">{message}</div>}
+                    {user.role==='customer'&&<section className="space-y-2"><h3 className="font-black">Profile photo</h3>{user.profile_photo&&<SafeImage src={user.profile_photo} className="w-20 h-20 rounded-full object-cover" alt="Your profile"/>}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={photoBusy} onChange={async e=>{const file=e.target.files?.[0];if(!file)return;setPhotoBusy(true);setError('');try{const data=await customerApi.photo(file);onUpdated(data.user)}catch(err){setError(err.message)}finally{setPhotoBusy(false);e.target.value=''}}}/>{user.profile_photo&&<button className="ui-secondary" disabled={photoBusy} onClick={async()=>{setPhotoBusy(true);try{onUpdated((await customerApi.removePhoto()).user)}catch(e){setError(e.message)}finally{setPhotoBusy(false)}}}>Remove photo</button>}<p className="text-xs text-stone-500">PNG, JPEG or WebP, up to 4 MB. Your selected icon is used when no photo is set.</p></section>}
                     <form onSubmit={saveProfile} className="space-y-4">
                         <h3 className="font-extrabold text-stone-900">Profile details</h3>
                         <div>
@@ -111,6 +115,7 @@ export default function AccountSettingsModal({ isOpen, user, onClose, onUpdated,
                         </button>
                     </form>
 
+                    {user.role==='customer'&&<SavedAddresses addresses={addresses} onUpdated={onAddressesUpdated}/>}
                     <form onSubmit={changePassword} className="space-y-3 pt-5 border-t border-stone-200">
                         <h3 className="font-extrabold text-stone-900 flex items-center gap-2"><LockKeyhole className="w-5 h-5 text-amber-600" /> Change password</h3>
                         {[

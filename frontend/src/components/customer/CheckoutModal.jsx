@@ -9,6 +9,7 @@ export default function CheckoutModal({
     onClose,
     cart = [],
     user,
+    addresses = [],
     onOrderPlaced,
     showToast,
 }) {
@@ -17,7 +18,7 @@ export default function CheckoutModal({
     const [phone, setPhone] = useState(user?.phone || '');
     const [address, setAddress] = useState(user?.address || '');
     const [landmark, setLandmark] = useState('');
-    const [instructions, setInstructions] = useState('Ring gate bell on arrival');
+    const [instructions, setInstructions] = useState('');
     const [paymentMethod, setPaymentMethod] = useState('cod');
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState(null);
@@ -28,7 +29,10 @@ export default function CheckoutModal({
     const subtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
     const hasDiscount = subtotal >= 500;
     const discountAmount = hasDiscount ? 50 : 0;
-    const finalTotal = Math.max(0, subtotal - discountAmount);
+    const deliveryFee=Number(storeSettings.delivery_fee||0);
+    const closed=Number(storeSettings.is_open??1)===0;
+    const belowMinimum=subtotal<Number(storeSettings.minimum_order||0);
+    const finalTotal = Math.max(0, subtotal - discountAmount + deliveryFee);
 
     // Keep customer details when a session is established or changed.
     useEffect(() => {
@@ -92,6 +96,7 @@ export default function CheckoutModal({
     const handleSubmitOrder = async (e) => {
         e.preventDefault();
         if (cart.length === 0) return;
+        if(closed||belowMinimum){setError(closed?"The store is closed for online orders.":`Minimum order is ₱${Number(storeSettings.minimum_order).toFixed(2)} before discounts.`);return;}
         if(step===1){setStep(2);return;}
 
         setSubmitting(true);
@@ -188,6 +193,7 @@ export default function CheckoutModal({
                             </div>
                         </div>
 
+                        {addresses.length>0&&<label className="block text-sm font-bold">Use a saved address<select className="ui-input mt-1" defaultValue="" onChange={e=>{const a=addresses[Number(e.target.value)];if(e.target.value!==''&&a){setAddress(a.address);setLandmark(a.landmark||'')}}}><option value="">Enter manually</option>{addresses.map((a,i)=><option key={i} value={i}>{a.label} — {a.address}</option>)}</select></label>}
                         <div>
                             <label className="block text-xs font-bold text-stone-700 mb-1">Detailed Address</label>
                             <input
@@ -212,9 +218,10 @@ export default function CheckoutModal({
                                 />
                             </div>
                             <div>
-                                <label className="block text-xs font-bold text-stone-700 mb-1">Rider Instructions</label>
+                                <label className="block text-xs font-bold text-stone-700 mb-1">Order notes / rider instructions</label>
                                 <input
                                     type="text"
+                                    maxLength={500}
                                     value={instructions}
                                     onChange={(e) => setInstructions(e.target.value)}
                                     placeholder="Leave with guard / Ring door bell"
@@ -226,7 +233,7 @@ export default function CheckoutModal({
                         {/* Interactive Davao City GPS Delivery Map */}
                         <div>
                             <div className="flex items-center justify-between mb-1.5">
-                                <span className="text-xs font-bold text-stone-700">Davao City Live Dispatch GPS Map</span>
+                                <span className="text-xs font-bold text-stone-700">Davao City delivery map</span>
                                 <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full flex items-center gap-1">
                                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
                                     Map Preview
@@ -302,8 +309,8 @@ export default function CheckoutModal({
                             </div>
                         )}
                         <div className="flex justify-between text-stone-600">
-                            <span>Service & Packaging Fee</span>
-                            <span className="text-emerald-600 font-bold">FREE (₱0.00)</span>
+                            <span>Delivery fee</span>
+                            <span className="text-emerald-600 font-bold">₱{deliveryFee.toFixed(2)}</span>
                         </div>
                         <div className="pt-2 border-t border-stone-200 flex justify-between text-base font-black text-stone-900">
                             <span>Grand Total</span>
@@ -313,10 +320,11 @@ export default function CheckoutModal({
 
                     </div>
                     {step===2 && <button type="button" className="ui-secondary" onClick={()=>setStep(1)}>Back to delivery</button>}
+                    {closed&&<p className="text-red-700 text-sm">The store is closed for online orders.</p>}{belowMinimum&&<p className="text-red-700 text-sm">Minimum online subtotal: ₱{Number(storeSettings.minimum_order).toFixed(2)}</p>}
                     {/* Submit Button */}
                     <button
                         type="submit"
-                        disabled={submitting || cart.length === 0}
+                        disabled={submitting || cart.length === 0 || closed || belowMinimum}
                         className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-amber-600 to-orange-500 hover:from-amber-700 hover:to-orange-600 text-white font-black text-base shadow-lg shadow-orange-500/25 transition-all disabled:opacity-50 active:scale-98 flex items-center justify-center gap-2"
                     >
                         <CheckCircle2 className="w-5 h-5" />

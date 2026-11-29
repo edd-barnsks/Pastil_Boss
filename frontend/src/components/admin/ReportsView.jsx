@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { BarChart3, AlertOctagon, TrendingUp, Users, RefreshCw, FileText, Download } from 'lucide-react';
 import { ordersApi, reportsApi } from '../../services/api';
+import {downloadCsv,printReport} from './ManagementV5';
 
 export default function ReportsView({ showToast, initialReport = 'sales' }) {
     const [activeReport, setActiveReport] = useState(initialReport); // 'sales', 'low_stock', 'products', 'customers'
@@ -38,6 +39,8 @@ export default function ReportsView({ showToast, initialReport = 'sales' }) {
         fetchReport(activeReport);
     }, [activeReport]);
 
+    const currentData={sales:salesData,low_stock:lowStockData,products:productPerfData,customers:customerData}[activeReport];
+    const exportRows=()=>{const rows=[['Oten report',activeReport],['Exported',new Date().toISOString()]];for(const [name,data] of Object.entries(currentData||{})){rows.push([], [name]);if(Array.isArray(data)){const keys=[...new Set(data.flatMap(x=>Object.keys(x||{})))];rows.push(keys,...data.map(x=>keys.map(k=>typeof x[k]==='object'?JSON.stringify(x[k]):x[k])))}else if(data&&typeof data==='object'){rows.push(...Object.entries(data).map(([k,v])=>[k,typeof v==='object'?JSON.stringify(v):v]))}else rows.push([data])}return rows};
     return (
         <div className="space-y-6">
             {/* Header & Report Selection Tabs */}
@@ -59,6 +62,7 @@ export default function ReportsView({ showToast, initialReport = 'sales' }) {
                     </button>
                 </div>
 
+                <div className="flex flex-wrap gap-2"><button className="ui-secondary" disabled={!currentData||loading||!!error} onClick={()=>downloadCsv(exportRows(),`oten-${activeReport}.csv`)}>Export CSV</button><button className="ui-secondary" disabled={!currentData||loading||!!error} onClick={()=>printReport(exportRows(),`Oten ${activeReport.replaceAll('_',' ')} report`)}>Print / Save PDF</button></div>
                 {/* Report Tabs */}
                 <div className="flex flex-wrap gap-2 pt-2 border-t border-stone-100">
                     {[

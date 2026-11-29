@@ -1,6 +1,6 @@
 import React from 'react';
 export const placeholder = '/images/products/placeholder.svg';
-export const defaultLogo = '/images/branding/logo.svg';
+export const defaultLogo = '/images/branding/logo.png';
 export function imageSource(src) {
     if (!src) return placeholder;
     const base = import.meta.env.VITE_API_BASE_URL || '/api';

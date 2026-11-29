@@ -1,6 +1,6 @@
 import ImageUpload from './ImageUpload';
 import SafeImage from '../SafeImage';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Plus, Edit3, Trash2, PackagePlus, AlertTriangle, CheckCircle, RefreshCw, History, ShieldAlert } from 'lucide-react';
 import { productsApi, inventoryApi } from '../../services/api';
 
@@ -10,7 +10,9 @@ export default function ProductManagement({
     suppliers = [],
     onRefreshProducts,
     showToast,
+    isStaff=false,
 }) {
+    const [page,setPage]=useState(1),[categoryFilter,setCategoryFilter]=useState('all');
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [editingProduct, setEditingProduct] = useState(null);
     const [restockingProduct, setRestockingProduct] = useState(null);
@@ -76,6 +78,7 @@ export default function ProductManagement({
 
     const handleSaveProduct = async (e) => {
         e.preventDefault();
+        if(!formData.name.trim()||!formData.category_id||formData.price===''||!Number.isFinite(Number(formData.price))||Number(formData.price)<0||Number(formData.cost_price)<0||!Number.isInteger(Number(formData.stock_quantity))||Number(formData.stock_quantity)<0||!Number.isInteger(Number(formData.reorder_level))||Number(formData.reorder_level)<0){setFormError('Enter a product name, category, nonnegative prices and whole-number stock quantities.');return;}
         setSaving(true);
         setFormError(null);
 
@@ -131,6 +134,10 @@ export default function ProductManagement({
         }
     };
 
+    const filtered=products.filter(p=>p.name.toLowerCase().includes(productSearch.toLowerCase())&&(stockFilter==='all'||(stockFilter==='low'&&p.stock_quantity<=p.reorder_level)||(stockFilter==='inactive'&&!p.is_active))).filter(p=>categoryFilter==='all'||String(p.category_id)===categoryFilter);
+    const maxPage=Math.max(1,Math.ceil(filtered.length/12));
+    useEffect(()=>setPage(1),[productSearch,stockFilter,categoryFilter]);
+    useEffect(()=>setPage(p=>Math.min(p,maxPage)),[maxPage]);
     return (
         <div className="space-y-6">
             {/* Top Toolbar */}
@@ -150,17 +157,17 @@ export default function ProductManagement({
                         <History className="w-4 h-4 text-stone-600" />
                         <span>Audit Logs</span>
                     </button>
-                    <button
+                    {!isStaff&&<button
                         onClick={handleOpenAdd}
                         className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm shadow-amber-600/20 transition-all"
                     >
                         <Plus className="w-4 h-4" />
                         <span>Add New Product</span>
-                    </button>
+                    </button>}
                 </div>
             </div>
 
-            <div className="flex flex-wrap gap-2"><input className="ui-input sm:w-64" placeholder="Search inventory" value={productSearch} onChange={e=>setProductSearch(e.target.value)}/><select className="ui-input sm:w-auto" value={stockFilter} onChange={e=>setStockFilter(e.target.value)}><option value="all">All stock</option><option value="low">Low / out of stock</option><option value="inactive">Inactive</option></select></div>
+            <div className="flex flex-wrap gap-2"><input className="ui-input sm:w-64" placeholder="Search inventory" value={productSearch} onChange={e=>setProductSearch(e.target.value)}/><select className="ui-input sm:w-auto" value={stockFilter} onChange={e=>setStockFilter(e.target.value)}><option value="all">All stock</option><option value="low">Low / out of stock</option><option value="inactive">Inactive</option></select><select className="ui-input sm:w-auto" value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option value="all">All categories</option>{categories.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></div>
             {/* Products Table */}
             <div className="bg-white rounded-2xl border border-stone-200 shadow-2xs overflow-hidden">
                 <div className="overflow-x-auto">
@@ -177,7 +184,7 @@ export default function ProductManagement({
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-stone-100">
-                            {products.filter(p=>p.name.toLowerCase().includes(productSearch.toLowerCase())&&(stockFilter==='all'||(stockFilter==='low'&&p.stock_quantity<=p.reorder_level)||(stockFilter==='inactive'&&!p.is_active))).map((prod) => {
+                            {filtered.slice((page-1)*12,page*12).map((prod) => {
                                 const isLow = prod.stock_quantity <= prod.reorder_level;
                                 const isOut = prod.stock_quantity <= 0;
 
@@ -204,7 +211,7 @@ export default function ProductManagement({
                                         </td>
                                         <td className="py-3 px-4">
                                             <div className="font-bold text-stone-900">₱{Number(prod.price).toFixed(2)}</div>
-                                            <div className="text-[10px] text-stone-400">Cost: ₱{Number(prod.cost_price).toFixed(2)}</div>
+                                            {!isStaff&&<div className="text-[10px] text-stone-400">Cost: ₱{Number(prod.cost_price).toFixed(2)}</div>}
                                         </td>
                                         <td className="py-3 px-4">
                                             <div className="font-black text-stone-900 text-sm">
@@ -223,20 +230,20 @@ export default function ProductManagement({
                                         </td>
                                         <td className="py-3 px-4 text-right">
                                             <div className="flex items-center justify-end gap-1.5">
-                                                <button
+                                                {!isStaff&&<button
                                                     onClick={() => setRestockingProduct(prod)}
                                                     className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold transition-colors"
                                                     title="Restock Product (sp_RestockProduct)"
                                                 >
                                                     <PackagePlus className="w-4 h-4" />
-                                                </button>
-                                                <button
+                                                </button>}
+                                                {!isStaff&&<button
                                                     onClick={() => handleOpenEdit(prod)}
                                                     className="p-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 transition-colors"
                                                     title="Edit Product Details"
                                                 >
                                                     <Edit3 className="w-4 h-4" />
-                                                </button>
+                                                </button>}
                                                 <button
                                                     onClick={() => handleViewLogs(prod.id)}
                                                     className="p-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 transition-colors"
@@ -254,6 +261,7 @@ export default function ProductManagement({
                 </div>
             </div>
 
+            <div className="flex justify-between items-center text-sm"><button className="ui-secondary" disabled={page<=1} onClick={()=>setPage(p=>p-1)}>Previous</button><span>{filtered.length} products · Page {page} of {maxPage}</span><button className="ui-secondary" disabled={page>=maxPage} onClick={()=>setPage(p=>p+1)}>Next</button></div>
             {/* Restock Modal (Executing sp_RestockProduct) */}
             {restockingProduct && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn">
@@ -404,7 +412,7 @@ export default function ProductManagement({
                                         placeholder="120.00"
                                         className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs focus:ring-2 focus:ring-amber-500"
                                     />
-                                    <span className="text-[10px] text-stone-400">Check constraint chk_product_price</span>
+                                    <span className="text-[10px] text-stone-400">Selling price must be zero or greater.</span>
                                 </div>
                                 <div>
                                     <label className="block text-xs font-bold text-stone-700 mb-1">Cost Price (₱)</label>
@@ -422,11 +430,12 @@ export default function ProductManagement({
 
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label className="block text-xs font-bold text-stone-700 mb-1">Initial Stock Level</label>
+                                    <label className="block text-xs font-bold text-stone-700 mb-1">{editingProduct ? "Current stock (use stock movements to adjust)" : "Initial Stock Level"}</label>
                                     <input
                                         type="number"
                                         min="0"
                                         required
+                                        disabled={!!editingProduct}
                                         value={formData.stock_quantity}
                                         onChange={(e) => setFormData({ ...formData, stock_quantity: e.target.value })}
                                         className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-xs focus:ring-2 focus:ring-amber-500"

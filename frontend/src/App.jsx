@@ -11,7 +11,7 @@ import OrderTrackerModal from './components/customer/OrderTrackerModal';
 import Dashboard from './components/admin/Dashboard';
 import AuthModal from './components/AuthModal';
 import AccountSettingsModal from './components/AccountSettingsModal';
-import { authApi, productsApi, categoriesApi, suppliersApi, reviewsApi, inventoryApi, ordersApi, settingsApi } from './services/api';
+import { authApi, productsApi, categoriesApi, suppliersApi, reviewsApi, inventoryApi, ordersApi, settingsApi, customerApi } from './services/api';
 import { CheckCircle2, AlertCircle, Info } from 'lucide-react';
 
 export default function App() {
@@ -56,12 +56,42 @@ export default function App() {
         }
     });
 
+    // Personal order history is not a staff workspace. Guests retain token-based tracking.
+    const personalOrderView = user?.role === 'customer' ? 'orders' : !user ? 'guest-orders' : null;
+    const isPersonalOrderView = activeView === 'orders' || activeView === 'guest-orders';
+    const canShowOrderHistory = isPersonalOrderView && activeView === personalOrderView;
+    useEffect(() => {
+        if (isPersonalOrderView && !canShowOrderHistory) {
+            setActiveView(['admin', 'staff'].includes(user?.role) ? 'admin' : 'storefront');
+        }
+    }, [isPersonalOrderView, canShowOrderHistory, user?.role]);
+
+    const [addresses,setAddresses]=useState([]);
+    const [preferencesReady,setPreferencesReady]=useState(false);
+    const [favoriteSaving,setFavoriteSaving]=useState(false);
+    const [orderNotices,setOrderNotices]=useState([]);
     const favoriteKey = 'pastil_favorites_' + (user?.role === 'customer' ? user.id : 'guest');
-    useEffect(()=>{try{setFavoriteIds(JSON.parse(localStorage.getItem(favoriteKey)||'[]'))}catch{setFavoriteIds([])}},[favoriteKey]);
-    const toggleFavorite = id => { const next=favoriteIds.includes(id)?favoriteIds.filter(x=>x!==id):[...favoriteIds,id]; setFavoriteIds(next); localStorage.setItem(favoriteKey,JSON.stringify(next)); };
+    useEffect(()=>{
+        let active=true;setAddresses([]);setFavoriteIds([]);setPreferencesReady(false);
+        if(user?.role==='customer') customerApi.preferences().then(data=>{if(active){setAddresses(data.addresses);setFavoriteIds(data.favorites);setPreferencesReady(true)}}).catch(e=>{if(active)showToast(e.message,'error')});
+        else {try{setFavoriteIds(JSON.parse(localStorage.getItem(favoriteKey)||'[]'))}catch{}setPreferencesReady(true)}
+        return ()=>{active=false};
+    },[favoriteKey,user?.role]);
+    const toggleFavorite=async id=>{
+        if(!preferencesReady||favoriteSaving)return;
+        const next=favoriteIds.includes(id)?favoriteIds.filter(x=>x!==id):[...favoriteIds,id];
+        if(user?.role==='customer') {setFavoriteSaving(true);try{const data=await customerApi.favorites(next);setFavoriteIds(data.favorites)}catch(e){showToast(e.message,'error')}finally{setFavoriteSaving(false)}}
+        else {setFavoriteIds(next);localStorage.setItem(favoriteKey,JSON.stringify(next))}
+    };
+    useEffect(()=>{
+        setOrderNotices([]);if(user?.role!=='customer')return;
+        let active=true, previous=null, busy=false;
+        const poll=async()=>{if(busy)return;busy=true;try{const orders=await ordersApi.getAll();if(!active)return;const snapshot=new Map(orders.map(o=>[o.id,o.order_status]));if(previous){const changes=orders.filter(o=>previous.has(o.id)&&previous.get(o.id)!==o.order_status);if(changes.length){setOrderNotices(old=>[...changes.map(o=>({id:o.id,number:o.order_number,status:o.order_status,at:Date.now()})),...old].slice(0,20));showToast(`${changes[0].order_number}: ${changes[0].order_status.replaceAll('_',' ')}`,'info')}}previous=snapshot}catch{}finally{busy=false}};
+        poll();const timer=setInterval(poll,15000);return()=>{active=false;clearInterval(timer)};
+    },[user?.id,user?.role]);
     useEffect(()=>{localStorage.setItem('pastil_guest_orders',JSON.stringify(guestOrders))},[guestOrders]);
     const refreshSettings = () => settingsApi.get().then(s=>s&&setStoreSettings(s)).catch(()=>{});
-    useEffect(()=>{refreshSettings()},[]);
+    useEffect(()=>{refreshSettings();const t=setInterval(refreshSettings,30000);return()=>clearInterval(t)},[]);
     useEffect(()=>{document.title=storeSettings.name+' | Order Online';const icon=document.querySelector('link[rel="icon"]');if(icon)icon.href=imageSource(storeSettings.logo_url||defaultLogo)},[storeSettings]);
     // Modals
     const [detailProduct, setDetailProduct] = useState(null);
@@ -79,6 +109,8 @@ export default function App() {
         setToast({ message, type });
         setTimeout(() => setToast(null), 4000);
     };
+
+    useEffect(()=>{window.scrollTo(0,0)},[activeView]);
 
     // Save cart
     useEffect(() => {
@@ -257,16 +289,18 @@ export default function App() {
                 onOpenSettings={() => setIsSettingsOpen(true)}
                 onLogout={handleLogout}
                 lowStockCount={lowStockCount}
+                orderNotices={orderNotices} onClearNotices={()=>setOrderNotices([])}
             />
 
             {/* Main Content Area */}
             <main className="flex-1">
                 {loadError && <div role="alert" className="max-w-7xl mx-auto p-4 text-red-800 bg-red-50">{loadError} <button className="underline font-bold" onClick={loadData}>Retry</button></div>}
                 {loadingData && <div role="status" className="text-center p-2 text-orange-800 text-sm">Loading store data…</div>}
-                {activeView === 'orders' ? <OrderHistory user={user} guestOrders={guestOrders} onTrack={openTracker} onReorder={reorder} onSignIn={()=>setIsAuthModalOpen(true)} storeName={storeSettings.name}/> : activeView !== 'admin' ? (
+                {canShowOrderHistory ? <OrderHistory user={user} guestOrders={guestOrders} onTrack={openTracker} onReorder={reorder} onSignIn={()=>setIsAuthModalOpen(true)} storeName={storeSettings.name} onCancelled={loadData}/> : activeView !== 'admin' ? (
                     <Storefront
-                        page={activeView === 'menu' ? 'menu' : 'home'}
+                        page={['menu','about','contact'].includes(activeView)?activeView:'home'}
                         onNavigate={setActiveView}
+                        personalOrderView={personalOrderView}
                         products={activeView === 'menu' ? filteredProducts : publicProducts}
                         storeSettings={storeSettings} sort={sort} setSort={setSort} favoritesOnly={favoritesOnly} setFavoritesOnly={setFavoritesOnly} favoriteIds={favoriteIds} toggleFavorite={toggleFavorite} availableOnly={availableOnly} setAvailableOnly={setAvailableOnly}
                         categories={categories}
@@ -298,6 +332,7 @@ export default function App() {
             {/* Modals & Overlays */}
             <ProductDetailModal
                 product={detailProduct}
+                reviews={reviews}
                 onClose={() => setDetailProduct(null)}
                 onAddToCart={p=>{setDetailProduct(null);handleQuickAdd(p)}}
             />
@@ -309,6 +344,7 @@ export default function App() {
             />
 
             <CartDrawer
+                storeSettings={storeSettings}
                 isOpen={isCartOpen}
                 onClose={() => setIsCartOpen(false)}
                 cart={cart}
@@ -323,6 +359,7 @@ export default function App() {
                 onClose={() => setIsCheckoutOpen(false)}
                 cart={cart}
                 user={user}
+                addresses={addresses}
                 onOrderPlaced={handleOrderPlaced}
                 showToast={showToast}
             />
@@ -335,6 +372,7 @@ export default function App() {
                 user={user}
                 showToast={showToast}
                 onOrderReviewSubmitted={loadData}
+                onCancelled={o=>{setTrackedOrder(o);loadData()}}
             />
 
             <AuthModal
@@ -349,6 +387,7 @@ export default function App() {
                 isOpen={isSettingsOpen}
                 user={user}
                 onClose={() => setIsSettingsOpen(false)}
+                addresses={addresses} onAddressesUpdated={setAddresses}
                 onUpdated={handleAccountUpdated}
                 onLogout={handleLogout}
             />

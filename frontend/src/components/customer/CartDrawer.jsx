@@ -3,6 +3,7 @@ import React from 'react';
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight } from 'lucide-react';
 
 export default function CartDrawer({
+    storeSettings={},
     isOpen,
     onClose,
     cart = [],
@@ -15,7 +16,10 @@ export default function CartDrawer({
     const subtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
     const hasDiscount = subtotal >= 500;
     const discountAmount = hasDiscount ? 50 : 0;
-    const finalTotal = Math.max(0, subtotal - discountAmount);
+    const deliveryFee=Number(storeSettings.delivery_fee||0);
+    const closed=Number(storeSettings.is_open??1)===0;
+    const belowMinimum=subtotal<Number(storeSettings.minimum_order||0);
+    const finalTotal = Math.max(0, subtotal - discountAmount + deliveryFee);
 
     return (
         <div className="fixed inset-0 z-50 overflow-hidden">
@@ -141,7 +145,7 @@ export default function CartDrawer({
                                 )}
                                 <div className="flex justify-between">
                                     <span>Delivery Fee (Davao City)</span>
-                                    <span className="text-emerald-600 font-bold">FREE</span>
+                                    <span className="text-emerald-600 font-bold">₱{deliveryFee.toFixed(2)}</span>
                                 </div>
                                 <div className="flex justify-between text-base font-black text-stone-900 pt-2 border-t border-stone-200">
                                     <span>Total Amount</span>
@@ -149,8 +153,9 @@ export default function CartDrawer({
                                 </div>
                             </div>
 
+                            {closed&&<p className="text-red-700 text-sm">The store is currently closed.</p>}{belowMinimum&&<p className="text-red-700 text-sm">Minimum online subtotal: ₱{Number(storeSettings.minimum_order).toFixed(2)}</p>}
                             <button
-                                type="button"
+                                type="button" disabled={closed||belowMinimum}
                                 onClick={() => {
                                     onClose();
                                     onProceedCheckout();
