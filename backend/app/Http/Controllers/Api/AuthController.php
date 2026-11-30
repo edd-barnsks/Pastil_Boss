@@ -17,7 +17,7 @@ class AuthController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:150',
             'email' => ['required', 'string', 'email', 'max:150', Rule::unique('users'), Rule::unique('employees')],
-            'password' => 'required|string|min:8',
+            'password' => ['required','string','min:8','max:72', ...(app()->isProduction() ? ['not_in:admin123,staff123,password123'] : [])],
             'phone' => 'nullable|string|max:30',
             'address' => 'nullable|string|max:255',
         ]);
@@ -43,15 +43,21 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'email' => 'required|email',
-            'password' => 'required',
-            'login_as' => ['nullable', Rule::in(['customer', 'staff', 'admin'])],
+            'password' => 'required|string|max:72',
         ]);
 
-        $user = User::where('email', $request->email)->first()
-            ?? Employee::where('email', $request->email)->first();
+        if (app()->isProduction() && in_array($validated['password'], ['admin123', 'staff123', 'password123'], true)) {
+            throw ValidationException::withMessages(['email' => ['The provided credentials do not match our records.']]);
+        }
 
-        if (!$user || ($user instanceof Employee && !$user->is_active) || !Hash::check($request->password, $user->password)
-            || (isset($validated['login_as']) && $user->role !== $validated['login_as'])) {
+        // Account identity and role come only from the database, never the request.
+        $customer = User::where('email', $validated['email'])->first();
+        $employee = Employee::where('email', $validated['email'])->first();
+        $user = $customer ?? $employee;
+
+        // Reject ambiguous legacy/imported accounts rather than guessing a role.
+        if (($customer && $employee) || !$user || ($user instanceof Employee && !$user->is_active)
+            || !Hash::check($validated['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['The provided credentials do not match our records.'],
             ]);
@@ -107,7 +113,7 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'current_password' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'min:8', 'max:72', 'confirmed', ...(app()->isProduction() ? ['not_in:admin123,staff123,password123'] : [])],
         ]);
 
         $account = $request->user();

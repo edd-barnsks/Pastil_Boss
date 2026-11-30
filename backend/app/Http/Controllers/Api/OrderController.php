@@ -18,6 +18,7 @@ class OrderController extends Controller
     {
         $query = Order::with(['items.product', 'user', 'reviews']);
         $account = $request->user();
+        abort_if($account instanceof Employee && $account->role==='driver',403,'Use the delivery portal.');
 
         // Never trust a caller-supplied user_id to grant access to other customers' orders.
         if (!($account instanceof Employee)) {
@@ -44,12 +45,15 @@ class OrderController extends Controller
         }
 
         $orders = $query->orderBy('id', 'desc')->get();
+        if ($account instanceof Employee) $orders->each(fn($o)=>$o->makeVisible(Order::DELIVERY_FIELDS));
         return response()->json($orders);
     }
 
     public function show(Request $request, $id)
     {
+        abort_if($request->user() instanceof Employee && $request->user()->role==='driver',403,'Use the delivery portal.');
         $order = Order::with(['items.product.category', 'user', 'reviews'])->findOrFail($id);
+        if ($request->user() instanceof Employee) $order->makeVisible(Order::DELIVERY_FIELDS);
         abort_unless($request->user() instanceof Employee || $order->user_id === $request->user()->id,
             403, 'You cannot access this order.');
         return response()->json($order);
@@ -88,6 +92,7 @@ class OrderController extends Controller
         // Do not accept a forged user_id in request JSON.
         $authenticated = auth('sanctum')->user();
         abort_if($authenticated instanceof Employee && !$authenticated->is_active,403,'Employee account is inactive.');
+        abort_if($authenticated instanceof Employee && $authenticated->role==='driver',403,'Delivery drivers cannot place orders.');
         $walkIn = ($validated['channel'] ?? 'online') === 'walk_in';
         abort_if($walkIn && !($authenticated instanceof Employee), 403);
         abort_if($walkIn && $validated['payment_method'] !== 'cash', 422, 'Walk-in checkout uses cash.');
@@ -244,6 +249,7 @@ class OrderController extends Controller
                 $validated['status_history'] = [...($lockedOrder->status_history ?? []), ['status'=>$validated['order_status'],'at'=>now()->toIso8601String()]];
             }
             $lockedOrder->update($validated);
+            if ($lockedOrder->order_status==='delivered' && $lockedOrder->delivery_issue!==null) $lockedOrder->forceFill(['delivery_issue'=>null,'delivery_issue_at'=>null])->save();
         });
 
         return response()->json([

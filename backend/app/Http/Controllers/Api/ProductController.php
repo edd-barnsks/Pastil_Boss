@@ -14,7 +14,7 @@ class ProductController extends Controller
     public function index(Request $request)
     {
         $account=auth('sanctum')->user();
-        $isEmployee = $account instanceof Employee && $account->is_active;
+        $isEmployee = $account instanceof Employee && $account->is_active && in_array($account->role,['admin','staff'],true);
         $query = Product::with($isEmployee ? ['category', 'supplier'] : ['category']);
         if (!$isEmployee) $query->where('is_active', true);
         $query->withSum(['orderItems as popularity' => fn ($q) => $q->whereHas('order', fn ($o) => $o->where('order_status','<>','cancelled'))], 'quantity');
@@ -58,8 +58,10 @@ class ProductController extends Controller
 
         if (!$isEmployee) {
             $products->each(fn ($product) => $product->makeHidden(['cost_price', 'supplier_id']));
-        } elseif ($account->role!=='admin') {
-            $products->each(fn ($product) => $product->makeHidden(['cost_price']));
+        } elseif ($account->role==='admin') {
+            $products->each(fn ($product) => $product->makeVisible(['cost_price','supplier_id']));
+        } else {
+            $products->each(fn ($product) => $product->makeVisible(['supplier_id']));
         }
         return response()->json($products);
     }
@@ -67,12 +69,14 @@ class ProductController extends Controller
     public function show(Product $product)
     {
         $account=auth('sanctum')->user();
-        $isEmployee = $account instanceof Employee && $account->is_active;
-        $product->load($isEmployee
-            ? ['category', 'supplier', 'reviews.user', 'priceAudits']
+        $isEmployee = $account instanceof Employee && $account->is_active && in_array($account->role,['admin','staff'],true);
+        abort_if(!$isEmployee && !$product->is_active,404);
+        $product->load($isEmployee && $account->role==='admin'
+            ? ['category', 'supplier', 'reviews.user:id,name,avatar', 'priceAudits']
             : ['category', 'reviews.user:id,name,avatar']);
         if (!$isEmployee) $product->makeHidden(['cost_price', 'supplier_id']);
-        elseif ($account->role!=='admin') $product->makeHidden(['cost_price','priceAudits']);
+        elseif ($account->role==='admin') $product->makeVisible(['cost_price','supplier_id']);
+        else $product->makeVisible(['supplier_id']);
         return response()->json($product);
     }
 
@@ -111,7 +115,7 @@ class ProductController extends Controller
             'created_at' => now(),
         ]);
 
-        return response()->json($product->load(['category', 'supplier']), 201);
+        return response()->json($product->load(['category', 'supplier'])->makeVisible(['cost_price','supplier_id']), 201);
     }
 
     public function update(Request $request, Product $product)
@@ -145,7 +149,7 @@ class ProductController extends Controller
             }
         });
 
-        return response()->json($product->fresh()->load(['category', 'supplier']));
+        return response()->json($product->fresh()->load(['category', 'supplier'])->makeVisible(['cost_price','supplier_id']));
     }
 
     public function destroy(Product $product)

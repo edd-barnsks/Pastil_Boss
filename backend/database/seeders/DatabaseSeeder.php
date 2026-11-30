@@ -15,6 +15,9 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        if (app()->isProduction()) {
+            throw new \RuntimeException('Demo seeding is disabled in production. Import a prepared database instead.');
+        }
         // 1. Seed employees separately from customer accounts.
         $admin = Employee::create([
             'name' => 'Admin Manager',

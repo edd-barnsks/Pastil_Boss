@@ -14,12 +14,12 @@ use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\DatabaseToolsController;
 
 // Public browsing, sign-in and guest checkout.
-Route::post('/auth/register', [AuthController::class, 'register']);
-Route::post('/auth/login', [AuthController::class, 'login']);
+Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:registration');
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::apiResource('products', ProductController::class)->only(['index', 'show']);
 Route::apiResource('categories', CategoryController::class)->only(['index', 'show']);
 Route::get('/reviews', [ReviewController::class, 'index']);
-Route::post('/orders', [OrderController::class, 'store']);
+Route::post('/orders', [OrderController::class, 'store'])->middleware('throttle:checkout');
 Route::post('/orders/guest-track', [OrderController::class, 'guestTrack'])->middleware('throttle:60,1');
 Route::get('/store-settings', [StoreSettingsController::class, 'show']);
 
@@ -41,7 +41,12 @@ Route::middleware(['auth:sanctum', \App\Http\Middleware\ActiveAccount::class])->
     Route::get('/orders/{id}', [OrderController::class, 'show']);
     Route::post('/reviews', [ReviewController::class, 'store']);
 
+    Route::get('/deliveries', [\App\Http\Controllers\Api\DeliveryController::class, 'index']);
+    Route::patch('/deliveries/{order}', [\App\Http\Controllers\Api\DeliveryController::class, 'update']);
+
     Route::middleware('employee')->group(function () {
+        Route::get('/delivery-drivers', [\App\Http\Controllers\Api\DeliveryController::class, 'drivers']);
+        Route::patch('/orders/{order}/driver', [\App\Http\Controllers\Api\DeliveryController::class, 'assign']);
         Route::apiResource('suppliers', SupplierController::class)->only(['index', 'show']);
         Route::patch('/orders/{order}/status', [OrderController::class, 'updateStatus']);
         Route::get('/inventory/logs', [InventoryController::class, 'index']);

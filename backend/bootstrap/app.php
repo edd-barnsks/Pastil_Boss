@@ -13,6 +13,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(\App\Http\Middleware\DeploymentHeaders::class);
         $middleware->alias([
             'employee' => \App\Http\Middleware\EnsureEmployee::class,
             'admin' => \App\Http\Middleware\EnsureAdmin::class,

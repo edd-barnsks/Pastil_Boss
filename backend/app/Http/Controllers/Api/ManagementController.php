@@ -9,11 +9,11 @@ use Carbon\CarbonImmutable;
 class ManagementController extends Controller {
  public function employees(){return Employee::orderBy('name')->get();}
  public function createEmployee(Request $r){
-  $v=$r->validate(['name'=>'required|string|max:150','email'=>['required','email','max:150',Rule::unique('employees'),Rule::unique('users')],'role'=>'required|in:admin,staff','password'=>'required|string|min:8|max:72','phone'=>'nullable|string|max:30']);
+  $v=$r->validate(['name'=>'required|string|max:150','email'=>['required','email','max:150',Rule::unique('employees'),Rule::unique('users')],'role'=>'required|in:admin,staff,driver','password'=>['required','string','min:8','max:72',...(app()->isProduction()?['not_in:admin123,staff123,password123']:[])],'phone'=>'nullable|string|max:30']);
   $v['password']=Hash::make($v['password']);return response()->json(Employee::create($v),201);
  }
  public function updateEmployee(Request $r,Employee $employee){
-  $v=$r->validate(['name'=>'required|string|max:150','email'=>['required','email','max:150',Rule::unique('employees')->ignore($employee->id),Rule::unique('users')],'role'=>'required|in:admin,staff','is_active'=>'required|boolean','password'=>'nullable|string|min:8|max:72','phone'=>'nullable|string|max:30']);
+  $v=$r->validate(['name'=>'required|string|max:150','email'=>['required','email','max:150',Rule::unique('employees')->ignore($employee->id),Rule::unique('users')],'role'=>'required|in:admin,staff,driver','is_active'=>'required|boolean','password'=>['nullable','string','min:8','max:72',...(app()->isProduction()?['not_in:admin123,staff123,password123']:[])],'phone'=>'nullable|string|max:30']);
   DB::transaction(function()use($r,$employee,$v){
    // Lock administrators in a stable order to protect the last active admin.
    $admins=Employee::where('role','admin')->orderBy('id')->lockForUpdate()->get();

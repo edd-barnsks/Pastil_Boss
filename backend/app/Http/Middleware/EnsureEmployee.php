@@ -11,7 +11,7 @@ class EnsureEmployee
 {
     public function handle(Request $request, Closure $next): Response
     {
-        abort_unless($request->user() instanceof Employee, 403, 'Employees only.');
+        abort_unless($request->user() instanceof Employee && in_array($request->user()->role, ['admin', 'staff'], true), 403, 'Employees only.');
         return $next($request);
     }
 }

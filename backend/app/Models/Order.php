@@ -9,6 +9,9 @@ class Order extends Model
 {
     use HasFactory;
 
+    public const DELIVERY_FIELDS = ['driver_id','driver_assigned_at','delivery_issue','delivery_issue_at'];
+    protected $hidden = self::DELIVERY_FIELDS;
+
     protected $fillable = [
         'order_number',
         'channel',
@@ -31,6 +34,8 @@ class Order extends Model
 
     protected $casts = [
         'status_history' => 'array',
+        'driver_assigned_at' => 'datetime',
+        'delivery_issue_at' => 'datetime',
         'estimated_delivery_at' => 'datetime',
         'subtotal' => 'float',
         'discount_amount' => 'float',

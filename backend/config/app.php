@@ -65,7 +65,7 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    'timezone' => 'UTC', // Keep stored timestamps consistent with V5.1.
 
     /*
     |--------------------------------------------------------------------------

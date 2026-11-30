@@ -149,6 +149,7 @@ class DatabaseToolsController extends Controller
      */
     public function demonstrateTransaction(Request $request)
     {
+        abort_unless(config('deployment.allow_database_demo_writes'), 403, 'Transaction demonstrations are disabled on the hosted database.');
         $action = $request->input('action', 'commit'); // 'commit' or 'rollback'
 
         $product = DB::table('products')->where('is_active', true)->first();
@@ -205,7 +206,8 @@ class DatabaseToolsController extends Controller
                 ]);
             } catch (\Exception $e) {
                 DB::rollBack();
-                return response()->json(['error' => $e->getMessage()], 500);
+                report($e);
+                return response()->json(['error' => config('app.debug') ? $e->getMessage() : 'Transaction failed. Check server logs.'], 500);
             }
         } else {
             // Rollback demonstration
@@ -241,7 +243,7 @@ class DatabaseToolsController extends Controller
                 return response()->json([
                     'status' => 'TRANSACTION_ROLLED_BACK',
                     'action' => 'rollback',
-                    'message' => 'Exception encountered: ' . $e->getMessage() . '. ROLLBACK was executed.',
+                    'message' => 'Exception encountered: ' . (config('app.debug') ? $e->getMessage() : 'Database rejected the operation') . '. ROLLBACK was executed.',
                     'order_number' => $orderNumber,
                     'order_persisted' => $orderExists ? 'YES (Inconsistency)' : 'NO (Rolled back completely)',
                     'stock_intact' => $currentStock === $initialStock ? 'YES (Preserved at ' . $initialStock . ')' : 'NO',
