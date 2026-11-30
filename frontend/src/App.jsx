@@ -1,14 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy } from 'react';
 import OrderHistory from './components/customer/OrderHistory';
 import {defaultLogo,imageSource} from './components/SafeImage';
 import Navbar from './components/Navbar';
+const DriverPortal = lazy(() => import('./components/driver/DriverPortal'));
 import Storefront from './components/customer/Storefront';
 import ProductDetailModal from './components/customer/ProductDetailModal';
 import QuantityModal from './components/customer/QuantityModal';
 import CartDrawer from './components/customer/CartDrawer';
 import CheckoutModal from './components/customer/CheckoutModal';
 import OrderTrackerModal from './components/customer/OrderTrackerModal';
-import Dashboard from './components/admin/Dashboard';
+const Dashboard = lazy(() => import('./components/admin/Dashboard'));
 import AuthModal from './components/AuthModal';
 import AccountSettingsModal from './components/AccountSettingsModal';
 import { authApi, productsApi, categoriesApi, suppliersApi, reviewsApi, inventoryApi, ordersApi, settingsApi, customerApi } from './services/api';
@@ -86,12 +87,12 @@ export default function App() {
     useEffect(()=>{
         setOrderNotices([]);if(user?.role!=='customer')return;
         let active=true, previous=null, busy=false;
-        const poll=async()=>{if(busy)return;busy=true;try{const orders=await ordersApi.getAll();if(!active)return;const snapshot=new Map(orders.map(o=>[o.id,o.order_status]));if(previous){const changes=orders.filter(o=>previous.has(o.id)&&previous.get(o.id)!==o.order_status);if(changes.length){setOrderNotices(old=>[...changes.map(o=>({id:o.id,number:o.order_number,status:o.order_status,at:Date.now()})),...old].slice(0,20));showToast(`${changes[0].order_number}: ${changes[0].order_status.replaceAll('_',' ')}`,'info')}}previous=snapshot}catch{}finally{busy=false}};
+        const poll=async()=>{if(busy||document.hidden)return;busy=true;try{const orders=await ordersApi.getAll();if(!active)return;const snapshot=new Map(orders.map(o=>[o.id,o.order_status]));if(previous){const changes=orders.filter(o=>previous.has(o.id)&&previous.get(o.id)!==o.order_status);if(changes.length){setOrderNotices(old=>[...changes.map(o=>({id:o.id,number:o.order_number,status:o.order_status,at:Date.now()})),...old].slice(0,20));showToast(`${changes[0].order_number}: ${changes[0].order_status.replaceAll('_',' ')}`,'info')}}previous=snapshot}catch{}finally{busy=false}};
         poll();const timer=setInterval(poll,15000);return()=>{active=false;clearInterval(timer)};
     },[user?.id,user?.role]);
     useEffect(()=>{localStorage.setItem('pastil_guest_orders',JSON.stringify(guestOrders))},[guestOrders]);
     const refreshSettings = () => settingsApi.get().then(s=>s&&setStoreSettings(s)).catch(()=>{});
-    useEffect(()=>{refreshSettings();const t=setInterval(refreshSettings,30000);return()=>clearInterval(t)},[]);
+    useEffect(()=>{let busy=false;const poll=async()=>{if(busy||document.hidden)return;busy=true;try{await refreshSettings()}finally{busy=false}};poll();const t=setInterval(poll,30000);document.addEventListener('visibilitychange',poll);return()=>{clearInterval(t);document.removeEventListener('visibilitychange',poll)}},[]);
     useEffect(()=>{document.title=storeSettings.name+' | Order Online';const icon=document.querySelector('link[rel="icon"]');if(icon)icon.href=imageSource(storeSettings.logo_url||defaultLogo)},[storeSettings]);
     // Modals
     const [detailProduct, setDetailProduct] = useState(null);
@@ -186,8 +187,8 @@ export default function App() {
     const openTracker = order => {setTrackedOrder(order);setTrackingError('');setTrackerOpen(true);};
     useEffect(()=>{
         if(!trackerOpen || !trackedOrder?.id) return;
-        let active=true;const id=trackedOrder.id, token=trackedOrder.guest_token;
-        const poll=async()=>{try{const next=token?await ordersApi.guestTrack(id,token):await ordersApi.getOne(id);if(active){setTrackedOrder({...next,guest_token:token});setTrackingError('')}}catch(e){if(active)setTrackingError(e.message)}};
+        let active=true,busy=false;const id=trackedOrder.id, token=trackedOrder.guest_token;
+        const poll=async()=>{if(busy||document.hidden)return;busy=true;try{const next=token?await ordersApi.guestTrack(id,token):await ordersApi.getOne(id);if(active){setTrackedOrder({...next,guest_token:token});setTrackingError('')}}catch(e){if(active)setTrackingError(e.message)}finally{busy=false}};
         poll();const timer=setInterval(poll,5000);return()=>{active=false;clearInterval(timer)};
     },[trackerOpen,trackedOrder?.id,trackedOrder?.guest_token]);
     const reorder=order=>{const items=(order.items||[]).map(i=>{const p=publicProducts.find(p=>p.id===i.product_id);return p&&p.stock_quantity>0?{product:p,quantity:Math.min(i.quantity,p.stock_quantity)}:null}).filter(Boolean);if(!items.length){showToast('None of these items are currently available.','error');return;}setCart(prev=>{const map=new Map(prev.map(i=>[i.product.id,i]));items.forEach(i=>{const old=map.get(i.product.id);map.set(i.product.id,{...i,quantity:Math.min(i.product.stock_quantity,i.quantity+(old?.quantity||0))})});return [...map.values()]});setIsCartOpen(true);showToast('Available items added at current prices. Quantities may be limited by stock.','success')};
@@ -242,7 +243,7 @@ export default function App() {
     };
 
     const handleAuthSuccess = (loggedInUser) => {
-        setTrackedOrder(null); setTrackerOpen(false);
+        setTrackedOrder(null); setTrackerOpen(false); setIsCartOpen(false); setIsCheckoutOpen(false); setDetailProduct(null); setQuantityProduct(null);
         setUser(loggedInUser);
         if (loggedInUser.role === 'admin') {
             setActiveView('admin');
@@ -250,6 +251,9 @@ export default function App() {
         } else if (loggedInUser.role === 'staff') {
             setActiveView('admin');
             showToast(`Directed to Staff Operations Station (${loggedInUser.name})`, 'success');
+        } else if (loggedInUser.role === 'driver') {
+            setActiveView('storefront'); // DriverPortal is rendered directly for this role.
+            showToast(`Welcome ${loggedInUser.name}! Your delivery workspace is ready.`, 'success');
         } else {
             setActiveView('storefront');
             showToast(`Welcome ${loggedInUser.name}! Ready to order Davao Pastil.`, 'success');
@@ -260,7 +264,7 @@ export default function App() {
         if (localStorage.getItem('pastil_auth_token')) authApi.logout().catch(() => {});
         localStorage.removeItem('pastil_auth_token');
         localStorage.removeItem('pastil_user');
-        setTrackedOrder(null); setTrackerOpen(false);
+        setTrackedOrder(null); setTrackerOpen(false); setIsCartOpen(false); setIsCheckoutOpen(false); setDetailProduct(null); setQuantityProduct(null);
         setUser(null);
         setIsSettingsOpen(false);
         setActiveView('storefront');
@@ -274,6 +278,11 @@ export default function App() {
     };
 
     const totalCartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+
+    if (user?.role==='driver') return <>
+        <DriverPortal key={user.id} user={user} storeSettings={storeSettings} onSettings={()=>setIsSettingsOpen(true)} onLogout={handleLogout}/>
+        <AccountSettingsModal isOpen={isSettingsOpen} user={user} onClose={()=>setIsSettingsOpen(false)} addresses={[]} onUpdated={handleAccountUpdated} onLogout={handleLogout}/>
+    </>;
 
     return (
         <div className="min-h-screen bg-[#fff7ed] flex flex-col font-sans">

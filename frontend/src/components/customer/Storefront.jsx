@@ -241,7 +241,7 @@ export default function Storefront({
                             >
                                 {/* Image Container */}
                                 <div className="relative aspect-[4/3] overflow-hidden bg-stone-100">
-                                    <SafeImage
+                                    <SafeImage loading="lazy" decoding="async"
                                         src={product.image_url}
                                         alt={product.name}
                                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"

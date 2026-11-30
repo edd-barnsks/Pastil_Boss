@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
+const API_BASE = import.meta.env.PROD ? '/api' : (import.meta.env.VITE_API_BASE_URL || '/api');
 
 function getAuthHeader() {
     const token = localStorage.getItem('pastil_auth_token');
@@ -30,7 +30,7 @@ export async function apiRequest(endpoint, options = {}) {
 
         if (!response.ok) {
             const detail = data?.errors ? Object.values(data.errors).flat().join(' ') : '';
-            const errorMsg = detail || data?.message || data?.error || (response.status===422?'The server rejected the request. Check the form or PHP upload configuration.':`Request failed with status ${response.status}`);
+            const errorMsg = response.status === 429 ? 'Too many requests. Please wait a minute and try again.' : response.status === 401 ? 'Your session has expired. Please sign in again.' : detail || data?.message || data?.error || (response.status===422?'The server rejected the request. Check the form or PHP upload configuration.':`Request failed with status ${response.status}`);
             const err = new Error(errorMsg);
             err.status = response.status;
             err.data = data;
@@ -39,7 +39,7 @@ export async function apiRequest(endpoint, options = {}) {
 
         return data;
     } catch (err) {
-        console.error(`API Error [${endpoint}]:`, err);
+        if (import.meta.env.DEV) console.error(`API Error [${endpoint}]:`, err);
         throw err;
     }
 }
@@ -134,4 +134,11 @@ export const customerApi = {
     photo: image => {const body=new FormData();body.append('image',image);return apiRequest('/customer/photo',{method:'POST',body});},
     removePhoto: () => apiRequest('/customer/photo',{method:'DELETE'}),
     cancelOrder: id => apiRequest(`/orders/${id}/cancel`,{method:'POST'}),
+};
+
+export const deliveryApi = {
+    list: () => apiRequest('/deliveries'),
+    update: (id, body) => apiRequest(`/deliveries/${id}`, {method:'PATCH',body}),
+    drivers: () => apiRequest('/delivery-drivers'),
+    assign: (id,body) => apiRequest(`/orders/${id}/driver`, {method:'PATCH',body}),
 };

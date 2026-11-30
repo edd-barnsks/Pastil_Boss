@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Eye, Clock, CheckCircle2, Truck, XCircle, Search, RefreshCw, MapPin, Phone } from 'lucide-react';
-import { ordersApi } from '../../services/api';
+import { ordersApi, deliveryApi } from '../../services/api';
 
 export default function OrderManagement({ showToast, onRefreshAll }) {
     const [layout,setLayout]=useState('board'),[updating,setUpdating]=useState(null),[now,setNow]=useState(Date.now());
@@ -12,6 +12,17 @@ export default function OrderManagement({ showToast, onRefreshAll }) {
     const [channel,setChannel]=useState('all');
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedOrder, setSelectedOrder] = useState(null);
+    const [drivers,setDrivers]=useState([]),[driverError,setDriverError]=useState(''),[driverChoice,setDriverChoice]=useState('');
+    const fetchDrivers=async()=>{try{setDrivers(await deliveryApi.drivers());setDriverError('')}catch(e){setDriverError(e.message)}};
+    useEffect(()=>{fetchDrivers()},[]);
+    useEffect(()=>{setDriverChoice(selectedOrder?.driver_id==null?'':String(selectedOrder.driver_id))},[selectedOrder?.id,selectedOrder?.driver_id]);
+    const assignDriver=async()=>{
+      if(!selectedOrder||updating!==null)return;
+      setUpdating(selectedOrder.id);
+      try{const result=await deliveryApi.assign(selectedOrder.id,{driver_id:driverChoice?Number(driverChoice):null,expected_driver_id:selectedOrder.driver_id??null,expected_status:selectedOrder.order_status});setSelectedOrder(old=>old?.id===result.order.id?{...old,...result.order}:old);showToast?.('Delivery assignment updated','success');await fetchOrders();}
+      catch(e){showToast?.(e.message,'error');await fetchOrders();}
+      finally{setUpdating(null)}
+    };
 
     const fetchOrders = async () => {
         setLoading(true);
@@ -22,6 +33,7 @@ export default function OrderManagement({ showToast, onRefreshAll }) {
             if(channel!=='all')params.channel=channel;
             const res = await ordersApi.getAll(params);
             setOrders(res || []);
+            setSelectedOrder(old=>old?(res||[]).find(o=>o.id===old.id)||null:old);
         } catch (err) {
             showToast?.('Failed to load orders', 'error');
         } finally {
@@ -78,7 +90,7 @@ export default function OrderManagement({ showToast, onRefreshAll }) {
                     </select>
 
                     <button
-                        onClick={fetchOrders}
+                        onClick={()=>{fetchOrders();fetchDrivers()}}
                         className="p-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700"
                         title="Refresh Orders"
                     >
@@ -89,7 +101,7 @@ export default function OrderManagement({ showToast, onRefreshAll }) {
 
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">{[['pending','Pending'],['preparing','Preparing'],['out_for_delivery','Dispatch'],['delivered','Delivered'],['cancelled','Cancelled']].map(([status,label])=><button key={status} onClick={()=>setStatusFilter(statusFilter===status?'all':status)} className={`ui-panel text-left text-xs font-bold ${statusFilter===status?'ring-2 ring-orange-500':''}`}><span className="block text-stone-500">{label}</span><span className="text-lg text-orange-700">{statusFilter==='all'||statusFilter===status?orders.filter(o=>o.order_status===status).length:'—'}</span></button>)}</div>
             <div className="flex gap-2"><button className={layout==='board'?'ui-button':'ui-secondary'} onClick={()=>setLayout('board')}>Order board</button><button className={layout==='table'?'ui-button':'ui-secondary'} onClick={()=>setLayout('table')}>Table view</button></div>
-            {layout==='board'&&<div className="overflow-x-auto pb-3"><div className="grid grid-cols-5 gap-3 min-w-[1080px]">{stages.map(([status,label],index)=><section key={status} className="rounded-2xl bg-stone-100 border border-stone-200 p-3 space-y-3"><div className="flex items-center justify-between border-t-4 border-orange-500 pt-2"><h3 className="font-black text-sm">{label}</h3><span className="bg-white rounded-full px-2 text-xs font-bold">{orders.filter(o=>o.order_status===status).length}</span></div>{loading?<p className="text-xs text-stone-500">Loading…</p>:orders.filter(o=>o.order_status===status).map(o=>{const started=(o.status_history||[]).filter(h=>h.status===status).at(-1)?.at;const elapsed=started?Math.max(0,Math.floor((now-new Date(started).getTime())/60000)):null;return <article key={o.id} className="bg-white rounded-xl border border-stone-200 p-3 space-y-2"><div className="flex justify-between gap-1"><strong className="text-xs">{o.order_number}</strong><span className="text-xs text-stone-500">{o.channel==='walk_in'?'POS':'Online'}</span></div><p className="font-bold text-sm break-words">{o.customer_name}</p><p className="text-xs text-stone-500">{['pending','preparing','out_for_delivery'].includes(status)&&elapsed!==null?`${elapsed} min in stage`:new Date(o.created_at).toLocaleDateString()}</p><div className="text-xs space-y-1">{(o.items||[]).map(i=><p key={i.id}>{i.quantity} × {i.product?.name||'Product '+i.product_id}</p>)}</div><div className="flex justify-between text-xs"><strong>₱{Number(o.total_amount).toFixed(2)}</strong><span className="capitalize">{o.payment_status}</span></div><button className="ui-secondary w-full" onClick={()=>setSelectedOrder(o)}>View details</button>{index<3&&<><button disabled={updating!==null} className="ui-button w-full text-xs" onClick={()=>handleUpdateStatus(o.id,stages[index+1][0])}>Move to {stages[index+1][1]}</button><button disabled={updating!==null} className="text-xs text-red-700 underline" onClick={()=>handleUpdateStatus(o.id,'cancelled')}>Cancel order</button></>}</article>})}{!loading&&!orders.some(o=>o.order_status===status)&&<p className="text-xs text-stone-500">No orders</p>}</section>)}</div></div>}
+            {layout==='board'&&<div className="overflow-x-auto pb-3"><div className="grid grid-cols-5 gap-3 min-w-[1080px]">{stages.map(([status,label],index)=><section key={status} className="rounded-2xl bg-stone-100 border border-stone-200 p-3 space-y-3"><div className="flex items-center justify-between border-t-4 border-orange-500 pt-2"><h3 className="font-black text-sm">{label}</h3><span className="bg-white rounded-full px-2 text-xs font-bold">{orders.filter(o=>o.order_status===status).length}</span></div>{loading?<p className="text-xs text-stone-500">Loading…</p>:orders.filter(o=>o.order_status===status).map(o=>{const started=(o.status_history||[]).filter(h=>h.status===status).at(-1)?.at;const elapsed=started?Math.max(0,Math.floor((now-new Date(started).getTime())/60000)):null;return <article key={o.id} className="bg-white rounded-xl border border-stone-200 p-3 space-y-2"><div className="flex justify-between gap-1"><strong className="text-xs">{o.order_number}</strong><span className="text-xs text-stone-500">{o.channel==='walk_in'?'POS':'Online'}</span></div><p className="font-bold text-sm break-words">{o.customer_name}</p><p className="text-xs text-stone-500">{['pending','preparing','out_for_delivery'].includes(status)&&elapsed!==null?`${elapsed} min in stage`:new Date(o.created_at).toLocaleDateString()}</p><div className="text-xs space-y-1">{(o.items||[]).map(i=><p key={i.id}>{i.quantity} × {i.product?.name||'Product '+i.product_id}</p>)}</div><div className="flex justify-between text-xs"><strong>₱{Number(o.total_amount).toFixed(2)}</strong><span className="capitalize">{o.payment_status}</span></div>{o.channel==='online'&&<p className="text-xs text-stone-600">Driver: {o.driver_id?(drivers.find(d=>d.id===o.driver_id)?.name||`#${o.driver_id} (unavailable)`):'Unassigned'}</p>}{o.delivery_issue&&<p className="text-xs font-bold text-red-700 break-words">Delivery issue: {o.delivery_issue}</p>}<button className="ui-secondary w-full" onClick={()=>{setSelectedOrder(o);fetchDrivers()}}>View details / driver</button>{index<3&&<><button disabled={updating!==null} className="ui-button w-full text-xs" onClick={()=>handleUpdateStatus(o.id,stages[index+1][0])}>Move to {stages[index+1][1]}</button><button disabled={updating!==null} className="text-xs text-red-700 underline" onClick={()=>handleUpdateStatus(o.id,'cancelled')}>Cancel order</button></>}</article>})}{!loading&&!orders.some(o=>o.order_status===status)&&<p className="text-xs text-stone-500">No orders</p>}</section>)}</div></div>}
             {/* Orders Table */}
             {layout==='table'&&<div className="bg-white rounded-2xl border border-stone-200 shadow-2xs overflow-hidden">
                 <div className="overflow-x-auto">
@@ -126,7 +138,7 @@ export default function OrderManagement({ showToast, onRefreshAll }) {
                                             </td>
                                             <td className="py-3 px-4">
                                                 <div className="font-bold text-stone-900">{ord.customer_name}</div>
-                                                <div className="text-[10px] text-stone-400">{ord.customer_phone}</div>
+                                                <div className="text-[10px] text-stone-400">{ord.customer_phone}</div>{ord.channel==='online'&&<div className="text-xs text-stone-600">Driver: {ord.driver_id?(drivers.find(d=>d.id===ord.driver_id)?.name||`#${ord.driver_id} (unavailable)`):'Unassigned'}</div>}{ord.delivery_issue&&<div className="text-xs text-red-700 font-bold break-words">Delivery issue reported</div>}
                                             </td>
                                             <td className="py-3 px-4 text-[11px] text-stone-500">
                                                 {new Date(ord.created_at).toLocaleDateString()} {new Date(ord.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -160,7 +172,7 @@ export default function OrderManagement({ showToast, onRefreshAll }) {
                                             </td>
                                             <td className="py-3 px-4 text-right">
                                                 <button
-                                                    onClick={() => setSelectedOrder(ord)}
+                                                    onClick={() => {setSelectedOrder(ord);fetchDrivers()}}
                                                     className="p-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 transition-colors"
                                                     title="View Full Order Details"
                                                 >
@@ -199,6 +211,7 @@ export default function OrderManagement({ showToast, onRefreshAll }) {
                         </div>
 
                         {selectedOrder.order_status==='cancelled'?<p className="bg-red-50 text-red-700 p-2 rounded-xl text-sm font-bold">Cancelled</p>:<div className="grid grid-cols-4 gap-1">{['pending','preparing','out_for_delivery','delivered'].map((status,i,a)=><div key={status} className="text-xs capitalize text-center"><div className={`h-2 rounded-full mb-1 ${i<=a.indexOf(selectedOrder.order_status)?'bg-orange-500':'bg-stone-200'}`}/>{status.replaceAll('_',' ')}</div>)}</div>}
+                        {selectedOrder.channel==='online'&&<section className="bg-orange-50 rounded-2xl p-3 space-y-2 border border-orange-200"><h4 className="font-black text-sm flex items-center gap-2"><Truck className="w-4 h-4"/> Delivery assignment</h4><p className="text-xs">Current: {selectedOrder.driver_id?(drivers.find(d=>d.id===selectedOrder.driver_id)?.name||`Driver #${selectedOrder.driver_id} (not active or unavailable)`):'Unassigned'}</p>{selectedOrder.delivery_issue&&<p className="text-sm text-red-700 break-words">Reported issue: {selectedOrder.delivery_issue}</p>}{['pending','preparing','out_for_delivery'].includes(selectedOrder.order_status)&&<><label className="text-xs font-bold" htmlFor="driver-assignment">Assign or reassign driver</label><select id="driver-assignment" className="ui-input w-full" value={driverChoice} onChange={e=>setDriverChoice(e.target.value)} disabled={updating!==null||!!driverError}><option value="">Unassigned</option>{selectedOrder.driver_id&&!drivers.some(d=>d.id===selectedOrder.driver_id)&&<option disabled value={String(selectedOrder.driver_id)}>Current driver unavailable</option>}{drivers.map(d=><option key={d.id} value={String(d.id)}>{d.name}</option>)}</select>{driverError&&<p className="text-xs text-red-700">{driverError} <button onClick={fetchDrivers} className="underline">Retry</button></p>}<button className="ui-button w-full" disabled={updating!==null||!!driverError||driverChoice===String(selectedOrder.driver_id??'')} onClick={assignDriver}>Save driver assignment</button><p className="text-xs text-stone-600">Only active drivers are available. Confirm the physical handover before pickup. Reassign if a driver becomes unavailable.</p></>}</section>}
                         {/* Customer & Address Details */}
                         <div className="p-3.5 bg-stone-50 rounded-2xl border border-stone-100 text-xs space-y-1.5">
                             <div className="flex justify-between">
